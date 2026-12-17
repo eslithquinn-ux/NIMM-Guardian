@@ -1,70 +1,155 @@
-# Nimmerland Guardian 0.3.0-alpha
+# Nimm Guardian
 
-Server-side performance and rule guardian for Nimmerland SMP.
-NeoForge 21.1.x / Minecraft 1.21.1. Cobblemon 1.8.4 is optional (pasture features turn on when it's present).
-One jar, no extra dependencies, no client install, no database.
+Server-side performance and rule guardian for the **Nimmerland SMP** (NeoForge 1.21.1, Cobblemon 1.8.4).
 
-**Alpha: dry-run is on by default.** Guardian measures, reports and writes to its history, but it changes nothing until you set `dryRun = false`.
+- One small jar, **server only**. Players don't install anything.
+- No database (two small JSON files), no mixins, no client GUI mod.
+- Everything is budgeted: scans spread over ticks, block-entity timing only in short bursts.
+- **Never** breaks builds, deletes owned Pokémon, forces GC or restarts the server.
+- An error inside Guardian is logged and never crashes the server. After 20 errors it pauses itself.
+
+**Requirements:** Minecraft 1.21.1, NeoForge 21.1.x. Cobblemon 1.8.4+ is optional (pasture and Pokémon features turn on when it's present).
+
+---
 
 ## Install
-1. Put `nimmerland-guardian-0.1.0-alpha.jar` in the server's `mods/` folder. Clients don't need it.
-2. Start the server. The config appears at `world/serverconfig/nimmerland_guardian-server.toml`.
-3. Watch `/guardian report` and `logs/guardian-history.log` for a few days before you turn dry-run off.
+1. Put `nimmerland-guardian-<version>.jar` in the server's `mods/` folder.
+2. Start the server. The config is created at **`config/nimmerland_guardian-server.toml`**.
+3. Dry-run is **on** by default: Guardian only reports. Go live with `/guardian dryrun false` (until restart) or `dryRun = false` in the config.
 
-## What it does
-| Area | Behaviour |
+---
+
+## Features
+
+### Monitoring
+TPS, MSPT (average, p95, 1-minute), memory, GC per minute, new chunks per minute and redstone updates per second. The tick hook costs two `nanoTime` calls; everything else runs once per second.
+
+### World scans
+Covers loaded chunks only: entities per type and chunk, ticking block entities, hoppers, loaded and force-loaded chunks, and pastures. Scans run every 120 s when healthy and every 15 s under lag, with a hard budget of 1.5 ms per tick.
+
+### Health states and interventions
+HEALTHY → ELEVATED → STRESSED → CRITICAL, with hysteresis. While the server is STRESSED, Guardian applies one step at a time and checks the effect before the next step. Everything is restored once the server has been healthy for 5 minutes.
+1. Hotspot entity cleanup
+2. Simulation distance −2
+3. Simulation distance down to the minimum
+
+### Entity cleanup and item piles
+- **Hotspot cleanup** (only under lag): removes old items, XP orbs and listed hostile mob types in chunks with 120+ entities.
+- **Always protected:** anything named, owned or tamed, leashed or mounted; protected types (villagers, golems, frames, …); anything within 32 blocks of a player; any owned, shiny, legendary, mythical, Ultra Beast, battling or busy Pokémon.
+- **Item piles:** any chunk with 400+ dropped items is trimmed to 100 on every scan, ignoring item age (items in non-ticking chunks never despawn). Staff get a report with the chunk, whether it's force-loaded, and which owned Pokémon are standing there.
+- Chests and other block inventories are **never** touched.
+
+### Lag notices (Create funnels, chutes, hoppers)
+- Guardian records **who places** tracked blocks (`create:*funnel*`, `create:*chute*`, `minecraft:hopper`).
+- Every 15 minutes it times all block entities for 8 seconds with NeoForge's built-in tracker. `/guardian profile` runs this on demand.
+- If one tracked block costs ≥ 1 ms per tick, its placer gets:
+  - a **red boss bar that stays on screen until the build is fixed or removed**
+  - a chat message with **click-to-copy coordinates** and a fix hint, repeated every 15 minutes while they're online
+- The notice clears by itself, with a thank-you, when the block is removed or measures cheap again.
+- If the placer is unknown (built before Guardian), staff get a report instead.
+
+### Pastures (Cobblemon)
+- **Limit:** max 16 Pokémon pastured per player. Virtual Pastures don't count.
+- **Breeding only:** a regular pasture with a breeding pair (Ditto + mon, or male + female sharing an egg group, max 2 mons) counts as **breeding**. Anything else counts as **farming**. The owner gets a private warning naming the rule (at most every 6 h per pasture), and staff are notified after 3 warnings.
+- **Inactive owners:** pastured Pokémon of owners offline for 7+ days count as a violation.
+- **Recall** (off by default, `recallEnabled`): after a warning and a 30-minute grace period, Pokémon are unpastured with Cobblemon's own `releasePokemon` call. Pastured Pokémon never leave their PC slot, so nothing is moved, copied or deleted. Before a recall, the UUID, owner, tether ID and PC store must all match; anything unclear is skipped and logged.
+- **Placement log:** every placed pasture (regular and virtual) goes to the history and the Discord webhook.
+- **Virtual Pastures** (VirtualLoot) are recognised: no entities, loot stays inside the block. They're never warned or recalled.
+
+### Pokémon left out
+Sent-out Pokémon more than 96 blocks from their owner (or with the owner offline or in another dimension) for 15 minutes: the owner gets a warning. After 30 more minutes the Pokémon goes back to its Poké Ball, but only if `recallEnabled`; it's off by default. The Pokémon never leaves its party slot, and the slot is verified before and after.
+
+### Mob farms
+Event-driven: counts hostile deaths per chunk. Above the threshold, the nearest player gets a private warning recommending Easy Mob Farms, and staff get a report after repeated warnings. Blocks are never touched.
+
+### Clickable dashboard (`/guardian`)
+A chest-style GUI that works on vanilla clients and refreshes every second:
+- **Health:** server health and TPS/MSPT/memory. Buttons for dry-run, pause/resume, stabilize and reload.
+- **Hotspots and item piles:** click one to teleport there.
+- **Overview:** top entity types and top pasture owners.
+- **Tools:** block-entity timing, lag notices, history, full report and rescan.
+- **Pasture browser:** every loaded pasture with owner, contents (species, ♂/♀, level, ★ shiny), and whether it's breeding, farming or virtual. Click one to teleport there.
+
+Chat output has clickable buttons, and every hotspot line has a `[TP]` button.
+
+### Player names
+The GUI, commands, history and reports show player names. `state.json` keeps a `names` map (UUID → name).
+
+---
+
+## Commands
+All commands need permission level 3 (op).
+
+| Command | What it does |
 |---|---|
-| Monitoring | TPS, MSPT (avg/p95/1 min), memory, GC per minute, new chunks per minute, redstone updates per second. The tick hook costs 2 `nanoTime` calls; everything else runs once per second. |
-| Scans | Loaded chunks only. Covers entities per type and chunk, ticking block entities, hoppers, loaded and force-loaded chunks, and pastures. The work is spread over ticks with a hard time budget (`scanBudgetMicros`, default 1.5 ms per tick), every 120 s when healthy and every 15 s when stressed. |
-| Health | HEALTHY / ELEVATED / STRESSED / CRITICAL, with hysteresis (10 s to escalate, 30 s to recover). |
-| Interventions | Applied one step at a time while STRESSED. Each step is checked after `verifyDelaySeconds` before the next one, and everything is restored once the server has been healthy for `restoreAfterHealthySeconds`. Ladder: hotspot entity cleanup, then simulation distance −2, then simulation distance down to the minimum. Guardian never forces GC and never restarts the server. |
-| Entity cleanup | Only in hotspot chunks. It can remove old items, XP orbs, and *listed* hostile mob types that aren't persistent. It never removes anything named, owned or tamed, leashed, mounted, in `protectedTypes`, within `playerSafeRadius` of a player, or any owned, rare (shiny, legendary, mythical, Ultra Beast), battling or busy Pokémon. Wild Pokémon cleanup is off by default. |
-| Item piles | Any chunk with ≥ `itemPileThreshold` (400) dropped items is trimmed to `itemPileKeep` (100) on every scan, even when the server is healthy. Item age is ignored here, because items in non-ticking loaded chunks never age or despawn. Staff get a report with the chunk, whether it's force-loaded, and which owned Pokémon are standing there. |
-| Pastures | Counts pastured Pokémon per owner. An owner is in violation if they're over `maxPasturedPerPlayer` or have been offline longer than `ownerOfflineDays`. They get a private warning (queued until next login if they're offline). After `graceMinutes` (default 30) the Pokémon is recalled, **but only if `recallEnabled = true`** (off in alpha: warn-only). |
-| Lag notices (0.2) | Guardian records who places Create funnels and chutes, and hoppers (`trackedBlocks`). Every 15 min it times all block entities for 8 s using NeoForge's built-in tracker (the same one `/neoforge tracking` uses), and staff can run `/guardian profile`. If one tracked block costs ≥ `thresholdMicros` (1 ms/tick, which is 2% of the tick budget), its placer gets a **red boss bar that stays on screen** plus a chat message with click-to-copy coordinates and a fix hint, repeated every 15 min while they're online. The notice clears by itself when the block is removed or measures cheap again. If the placer is unknown (built before Guardian), staff get the report instead. It only sends messages and never changes the world, so it also works in dry-run. |
-| Pokémon left out (0.2) | Sent-out (not pastured) Pokémon that stay > `distance` blocks from their owner (or the owner is offline or in another dimension) for `warnAfterMinutes`: the owner gets a private warning. After `graceMinutes` the Pokémon is recalled to its party with Cobblemon's own recall. It never left its party slot, and the slot is verified before and after. Warn-only in alpha (`recallEnabled = false`). |
-| Virtual Pastures | VirtualLoot's Virtual Pasture uses Cobblemon's pasture block entity but spawns no Pokémon and stores loot inside the block. Guardian does not count them toward the limit (`countVirtualPastures = false`) and lists them separately. |
-| Breeding-only pastures (0.3) | Regular pastures may only be used for breeding. A pasture with a breeding pair (Ditto + mon, or male + female sharing an egg group) and at most `breedingMaxPokemon` (2) mons is breeding; anything else is farming. The owner gets a private warning naming rule `ruleNumber` (every 6 h per pasture); after 3 warnings staff are notified. Virtual Pastures are always fine. Every placed pasture is logged to history + Discord. The GUI has a pasture browser (contents + teleport). |
-| Mob farms | Event-driven: counts hostile deaths per chunk per window. When a chunk passes the threshold, the owner gets a private warning recommending Easy Mob Farms, and staff (ops and Discord) get a report after repeated warnings. Guardian never touches blocks. |
+| `/guardian` or `/guardian gui` | Open the dashboard (console: status) |
+| `/guardian status` | Health, TPS, MSPT, memory, GC, interventions |
+| `/guardian report` | Full report per dimension, item piles, cleanup candidates |
+| `/guardian hotspots` | Busiest chunks and mob death hotspots, with [TP] |
+| `/guardian entities` | Top entity types |
+| `/guardian pastures` | Pasture counts per owner (+ virtual), farming pastures with [TP] |
+| `/guardian player <name>` | Pastures, warnings and farm warnings for a player (works offline) |
+| `/guardian profile [6-60]` | Time all block entities for N seconds (default 10) and show the costliest |
+| `/guardian notices` | Open lag notices and left-out Pokémon |
+| `/guardian history` | Last 15 Guardian actions |
+| `/guardian stabilize` | Apply the next intervention step now and rescan |
+| `/guardian dryrun [true\|false]` | Show or set dry-run (until restart) |
+| `/guardian reload` | Re-read config and state |
+| `/guardian pause` / `resume` | Stop/start Guardian (pause restores interventions) |
+| `/guardian tp <dim> <chunk>` | Teleport to a chunk (used by the [TP] buttons) |
 
-### Pasture recall safety
-A recall calls `PokemonPastureBlockEntity.releasePokemon(uuid)`, which is exactly what Cobblemon's own "unpasture" button calls. A pastured Pokémon stays in its PC slot the whole time, so recall only removes the tether. Nothing is moved, copied or deleted. Before a recall, all of these must match:
-- the Pokémon UUID on the tether and on the Pokémon
-- the owner on the tether and on the Pokémon
-- the tether id on the tether and on the Pokémon
-- the Pokémon is stored in one of the owner's PCs
-- it isn't battling, busy or ridden
+---
 
-If anything doesn't match, the Pokémon is skipped and logged. The slot is compared before and after every recall, and any difference is logged as an ERROR.
+## Configuration
+File: `config/nimmerland_guardian-server.toml`. Reload with `/guardian reload`.
 
-## Clickable UI
-`/guardian` (or `/guardian gui`) opens a chest-style dashboard. It's server-side, so vanilla clients can open it without installing anything:
-- **Top:** server health (the color shows the state; hover for TPS, MSPT, memory, GC and active interventions).
-- **Buttons:** dry-run toggle, pause/resume, stabilize now, reload config.
-- **Hotspots row:** item piles (chests) and the busiest chunks. Click one to teleport there.
-- **Below that:** the top entity types and the players with the most Pokémon pastured.
-- **Bottom:** history, time block entities (10 s), full report in chat, open lag notices, rescan, close.
+| Section | Key | Default | Meaning |
+|---|---|---|---|
+| general | `dryRun` | `true` | Only log, change nothing |
+| general | `scanBudgetMicros` | `1500` | Max scan time per tick (µs) |
+| general | `scanIntervalHealthySeconds` / `scanIntervalStressedSeconds` | `120` / `15` | Scan frequency |
+| general | `maxEntitiesPerScan` | `60000` | Entity cap per scan |
+| general | `exemptPlayers` | `[]` | Names/UUIDs never warned or recalled |
+| general | `discordWebhook` | `""` | Discord webhook URL for staff reports and the pasture log |
+| health | `elevatedMspt` / `stressedMspt` / `criticalMspt` | `40` / `50` / `80` | Health thresholds |
+| health | `escalateSeconds` / `recoverSeconds` | `10` / `30` | Hysteresis |
+| interventions | `enabled`, `verifyDelaySeconds`, `restoreAfterHealthySeconds` | `true`, `60`, `300` | Intervention ladder |
+| interventions | `allowSimulationDistance`, `minSimulationDistance` | `true`, `6` | Simulation distance steps |
+| cleanup | `enabled`, `itemMinAgeSeconds`, `cleanXpOrbs`, `cleanWildPokemon` | `true`, `120`, `true`, `false` | Hotspot cleanup |
+| cleanup | `hotspotEntitiesPerChunk`, `maxRemovalsPerRun`, `playerSafeRadius` | `120`, `2000`, `32` | Limits |
+| cleanup | `itemPileThreshold`, `itemPileKeep` | `400`, `100` | Item piles |
+| cleanup | `protectedTypes`, `cleanableMobTypes` | lists | Entity types |
+| pastures | `enabled`, `maxPasturedPerPlayer`, `ownerOfflineDays` | `true`, `16`, `7` | Pasture limits |
+| pastures | `graceMinutes`, `recallEnabled` | `30`, `false` | Recall after a warning |
+| pastures | `countVirtualPastures` | `false` | Count Virtual Pastures toward the limit |
+| pastures | `breedingOnly`, `breedingMaxPokemon`, `ruleNumber` | `true`, `2`, `"06"` | Breeding-only rule |
+| pastures | `farmingWarnCooldownHours`, `farmingReportAfterWarnings` | `6`, `3` | Farming warnings |
+| pastures | `logPlacements` | `true` | Log placed pastures |
+| pastures | `warningMessage`, `farmingWarningMessage` | text | Messages (`%count% %limit% %grace% %pos% %rule%`) |
+| mobFarms | `enabled`, `deathsPerWindow`, `windowSeconds` | `true`, `120`, `300` | Farm detection |
+| mobFarms | `warnCooldownHours`, `reportAfterWarnings`, `warningMessage` | `24`, `3`, text | Warnings |
+| lagNotices | `enabled`, `thresholdMicros`, `trackedBlocks` | `true`, `1000`, funnels/chutes/hoppers | Lag notices |
+| lagNotices | `autoProfileMinutes`, `chatReminderMinutes`, `fixHint` | `15`, `15`, text | Timing and reminders |
+| pokemonLeftOut | `enabled`, `distance`, `warnAfterMinutes` | `true`, `96`, `15` | Left-out detection |
+| pokemonLeftOut | `graceMinutes`, `recallEnabled`, `warningMessage` | `30`, `false`, text | Recall to ball |
 
-The dashboard refreshes every second while it's open, and nothing can be taken out of it. Chat output also has clickable `[Open GUI] [Report] [Hotspots] [History] [Stabilize]` buttons, and every hotspot line has a `[TP]` button.
+---
 
-## Commands (permission level 3)
-`/guardian [gui] | profile [seconds] | notices | status | report | hotspots | entities | pastures | history | player <name> | tp <dim> <chunk> | stabilize | dryrun [true|false] | reload | pause | resume`
+## Files
+- `config/nimmerland-guardian/state.json`: names, last-seen times, warnings, queued messages
+- `config/nimmerland-guardian/lag-notices.json`: block placers and open notices
+- `logs/guardian-history.log`: everything Guardian did
 
-- `dryrun true|false` lasts until the next restart. Set `dryRun` in the config to make it permanent.
-- `pause` also restores any active interventions.
+## Performance
+- **Always on:** effectively free.
+- **Scans:** ≤ 1.5 ms per tick while running.
+- **Block-entity timing:** 8 s every 15 min, which can add about 1–3 ms/tick on large Create bases during those seconds. Raise `autoProfileMinutes` or turn off `lagNotices` if needed.
 
-## Integrations
-- **Discord**: set `discordWebhook` to a webhook URL. Reports are sent async and rate-limited.
-- **Spark**: when the server is stressed, `/guardian report` suggests a spark profile. Guardian doesn't profile anything itself.
-- **Claims**: there's a hook (`ClaimLookup`), but no adapter yet. Mob farm owners currently fall back to the nearest player within 48 blocks.
-- **Project Nimmermore**: not wired yet.
+## Building
+```
+gradle build
+```
+Requires JDK 21. The jar ends up in `build/libs/`. Unit tests run with `gradle test`.
 
-## Suggested rollout
-1. Run for 2–3 days in dry-run. Read `logs/guardian-history.log`.
-2. Set `dryRun = false` (item piles, cleanup and simulation distance go live).
-3. After a few more days with no wrong `[warn-only] would recall` lines, consider `recallEnabled = true`.
-
-## Known limits (alpha)
-- Simulation-distance steps do nothing if your simulation distance is already at or below `minSimulationDistance` (default 6). Nimmerland runs at 3, so on Nimmerland only cleanup is active.
-- Pastures are only seen in loaded chunks. That's fine, because unloaded pastures don't cost any ticks.
-- Tested by unit tests and by compiling against the real NeoForge 21.1.265 and Cobblemon 1.8.4 jars. It hasn't been run on a live server yet.
+## License
+MIT. See [LICENSE](LICENSE). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
