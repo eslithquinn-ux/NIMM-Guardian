@@ -58,6 +58,9 @@ public final class GuardianConfig {
     public static final ModConfigSpec.IntValue LEFTOUT_DISTANCE, LEFTOUT_WARN_MIN, LEFTOUT_GRACE_MIN;
     public static final ModConfigSpec.ConfigValue<String> LEFTOUT_WARNING;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> EXEMPT_PLAYERS;
+    public static final ModConfigSpec.BooleanValue TOOLS_ENABLED, TOOLS_DISCORD;
+    public static final ModConfigSpec.IntValue TOOLS_DISCORD_BATCH_S;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> TOOLS_NAMESPACES, TOOLS_IGNORED_ACTIONS, TOOLS_DISCORD_ACTIONS;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -143,6 +146,18 @@ public final class GuardianConfig {
         LEFTOUT_GRACE_MIN = b.comment("Minutes after the warning before it is recalled to the party.").defineInRange("graceMinutes", 30, 1, 10080);
         LEFTOUT_RECALL_ENABLED = b.comment("Actually recall after the grace period. Off in alpha: warn-only.").define("recallEnabled", false);
         LEFTOUT_WARNING = b.define("warningMessage", "Your %pokemon% is still out at %pos% while you're away. Please recall it - it will be returned to your party automatically in %grace% minutes.");
+        b.pop();
+
+        b.push("toolTracker");
+        TOOLS_ENABLED = b.comment("Track who holds items of the mods below and what they do with them (read-only; never blocks or changes anything).").define("enabled", true);
+        TOOLS_NAMESPACES = b.comment("Mod ids whose items and network actions are tracked.").defineListAllowEmpty("mods", List.of("create_aeronautics_toolgun"), () -> "", o -> o instanceof String);
+        TOOLS_IGNORED_ACTIONS = b.comment("Network actions not recorded at all (* wildcards). These fire many times per second while aiming or dragging.").defineListAllowEmpty("ignoredActions",
+                List.of("adjust_*", "move_sublevel_point", "magnetic_gun_adjust_distance", "magnetic_gun_rotate", "magnetic_gun_precision", "load_sublevel_chunk", "request_query_vehicle_preview", "request_portable_structure_printer_state", "sync_*"), () -> "", o -> o instanceof String);
+        TOOLS_DISCORD = b.comment("Post tool actions to the Discord webhook (general.discordWebhook).").define("discordLog", true);
+        TOOLS_DISCORD_ACTIONS = b.comment("Actions that go to Discord (* wildcards). All recorded actions always go to logs/guardian-tools.log and the GUI. item_gained = player got a tracked item, use_item = right-click with one.").defineListAllowEmpty("discordActions",
+                List.of("item_gained", "save_sublevel", "load_sublevel", "delete_sublevel", "weld_sublevels", "finish_simple_weld", "disconnect_sublevel", "finish_translate_sublevel", "finish_rotate_sublevel",
+                        "toggle_sublevel_collision", "query_vehicle_action", "magnetic_gun_start", "magnetic_gun_launch", "magnetic_gun_freeze", "print_portable_structure_printer", "use_item"), () -> "", o -> o instanceof String);
+        TOOLS_DISCORD_BATCH_S = b.comment("Seconds between Discord posts; actions in between are sent together in one message.").defineInRange("discordBatchSeconds", 30, 5, 3600);
         b.pop();
 
         SPEC = b.build();

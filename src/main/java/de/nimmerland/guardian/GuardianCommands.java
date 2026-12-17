@@ -30,6 +30,8 @@ public final class GuardianCommands {
                         .executes(c -> tp(c, StringArgumentType.getString(c, "dim"), com.mojang.brigadier.arguments.LongArgumentType.getLong(c, "chunk"))))))
                 .then(Commands.literal("profile").executes(c -> profile(c, 10))
                         .then(Commands.argument("seconds", com.mojang.brigadier.arguments.IntegerArgumentType.integer(6, 60)).executes(c -> profile(c, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "seconds")))))
+                .then(Commands.literal("tools").executes(c -> run(c, g -> tools(g, null)))
+                        .then(Commands.argument("player", StringArgumentType.word()).executes(c -> run(c, g -> tools(g, StringArgumentType.getString(c, "player"))))))
                 .then(Commands.literal("notices").executes(c -> run(c, GuardianCommands::notices)))
                 .then(Commands.literal("status").executes(c -> run(c, GuardianCommands::status)))
                 .then(Commands.literal("report").executes(c -> run(c, GuardianCommands::report)))
@@ -101,6 +103,11 @@ public final class GuardianCommands {
             m.append(button("[History]", "/guardian history", net.minecraft.ChatFormatting.GRAY)).append(" ");
             m.append(button("[Stabilize]", "/guardian stabilize", net.minecraft.ChatFormatting.GREEN));
             return m;
+        }
+        if (line.startsWith("@xyz ")) {
+            int bar = line.indexOf('|');
+            String[] parts = line.substring(5, bar).split(" ");
+            return Component.literal(line.substring(bar + 1) + " ").append(button("[TP]", "/execute in " + parts[0] + " run tp @s " + parts[1] + " " + (Integer.parseInt(parts[2]) + 1) + " " + parts[3], net.minecraft.ChatFormatting.AQUA));
         }
         if (line.startsWith("@tp ")) {
             int bar = line.indexOf('|');
@@ -217,5 +224,34 @@ public final class GuardianCommands {
         String suffix = "|" + id;
         g.state().farmWarningsView().forEach((k, v) -> { if (k.endsWith(suffix)) l.add(" farm warnings at " + k.substring(0, k.length() - suffix.length()) + ": " + v); });
         return l;
+    }
+
+    private static List<String> tools(Guardian g, String name) {
+        var tw = g.tools();
+        List<String> l = new ArrayList<>();
+        if (!tw.enabled()) return List.of("Tool tracker is off (toolTracker.enabled).");
+        if (name == null) {
+            var hs = tw.holders();
+            l.add("§dPlayers with tracked tools§r (" + hs.size() + "):");
+            hs.stream().limit(15).forEach(e -> l.add(" " + e.getValue().name + ": " + (e.getValue().items.isEmpty() ? "none now" : e.getValue().items.entrySet().stream()
+                    .map(x -> x.getValue() + "x " + x.getKey()).reduce((a, b) -> a + ", " + b).orElse("")) + " (checked " + de.nimmerland.guardian.mc.ToolWatch.ago(e.getValue().lastSeen) + ")"));
+            l.add("§dLatest actions:");
+            tw.recent(10).forEach(a -> l.add(toolLine(a, true)));
+            l.add("Per player: /guardian tools <name>   Full log: logs/guardian-tools.log");
+            return l;
+        }
+        var online = g.server().getPlayerList().getPlayerByName(name);
+        UUID id = online != null ? online.getUUID() : g.state().idByName(name);
+        if (id == null) for (var e : tw.holders()) if (e.getValue().name != null && e.getValue().name.equalsIgnoreCase(name)) id = UUID.fromString(e.getKey());
+        if (id == null) return List.of("No tool data for " + name + ".");
+        var acts = tw.recentOf(id.toString(), 15);
+        l.add("§dTool actions of " + g.nameOf(id) + "§r (" + acts.size() + " most recent):");
+        acts.forEach(a -> l.add(toolLine(a, false)));
+        if (acts.isEmpty()) l.add(" none recorded");
+        return l;
+    }
+
+    private static String toolLine(de.nimmerland.guardian.mc.ToolWatch.Action a, boolean withName) {
+        return "@xyz " + a.dim + " " + a.x + " " + a.y + " " + a.z + "| " + de.nimmerland.guardian.mc.ToolWatch.ago(a.time) + ": " + (withName ? a.player + " " : "") + a.text + " [" + a.tool + "] at " + de.nimmerland.guardian.mc.ToolWatch.where(a);
     }
 }

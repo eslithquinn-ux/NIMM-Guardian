@@ -52,6 +52,7 @@ public final class Guardian {
     private final CobblemonHook cobblemon;
     private final de.nimmerland.guardian.mc.BeProfiler profiler = new de.nimmerland.guardian.mc.BeProfiler();
     private final de.nimmerland.guardian.mc.LagNotices notices;
+    private final de.nimmerland.guardian.mc.ToolWatch tools;
     private HealthEvaluator health;
     private InterventionController controller;
     private ProtectionRules rules;
@@ -72,6 +73,7 @@ public final class Guardian {
         this.historyFile = server.getServerDirectory().resolve("logs").resolve("guardian-history.log");
         this.state = new StateStore(dir.resolve("state.json"));
         this.notices = new de.nimmerland.guardian.mc.LagNotices(dir.resolve("lag-notices.json"));
+        this.tools = new de.nimmerland.guardian.mc.ToolWatch(dir.resolve("tools.json"), server.getServerDirectory().resolve("logs").resolve("guardian-tools.log"));
         this.messenger = new Messenger(this);
         this.discord = new DiscordWebhook(GuardianConfig.DISCORD_WEBHOOK::get);
         this.scanner = new WorldScanner(server);
@@ -80,6 +82,7 @@ public final class Guardian {
         rebuild();
         state.load();
         notices.load();
+        tools.load();
     }
 
     /** Separate holder so the Cobblemon classes are only loaded when Cobblemon is present. */
@@ -97,6 +100,7 @@ public final class Guardian {
         instance.state.saveIfDirty();
         instance.notices.clearBars();
         instance.notices.saveIfDirty();
+        try { instance.tools.flushNow(); instance.tools.saveIfDirty(); } catch (RuntimeException ignored) {}
         instance = null;
     }
     public static Guardian get() { return instance; }
@@ -113,6 +117,7 @@ public final class Guardian {
                 GuardianConfig.VERIFY_DELAY_S.get() * 1000L, GuardianConfig.RESTORE_AFTER_HEALTHY_S.get() * 1000L, this::history);
         rules = WorldScanner.buildRules();
         farmWatch.reload();
+        if (tools != null) tools.reloadConfig();
     }
 
     public void reload() { rebuild(); state.load(); notices.load(); history("config and state reloaded"); }
@@ -156,7 +161,8 @@ public final class Guardian {
         if (!scanner.running() && now - lastScanMs >= interval) { lastScanMs = now; scanner.start(); }
         GuardianMenu.refreshOpen(server);
         try { notices.secondTick(profiler); } catch (RuntimeException e) { LOG.warn("[Guardian] notices: {}", e.toString()); }
-        if (now - lastSaveMs >= 300_000) { lastSaveMs = now; state.saveIfDirty(); notices.saveIfDirty(); }
+        try { tools.secondTick(server); } catch (RuntimeException e) { LOG.warn("[Guardian] tool tracker: {}", e.toString()); }
+        if (now - lastSaveMs >= 300_000) { lastSaveMs = now; state.saveIfDirty(); notices.saveIfDirty(); tools.saveIfDirty(); }
     }
 
     public void onScanComplete(Snapshot s, boolean cleanup) {
@@ -253,6 +259,7 @@ public final class Guardian {
     public CobblemonHook cobblemon() { return cobblemon; }
     public de.nimmerland.guardian.mc.BeProfiler profiler() { return profiler; }
     public de.nimmerland.guardian.mc.LagNotices notices() { return notices; }
+    public de.nimmerland.guardian.mc.ToolWatch tools() { return tools; }
     /** Manual profile; results go to the notice system and the callback. */
     public boolean profileNow(int seconds, java.util.function.Consumer<de.nimmerland.guardian.mc.BeProfiler.Result> then) {
         return profiler.start(seconds, false, r -> { notices.onProfile(r); then.accept(r); });

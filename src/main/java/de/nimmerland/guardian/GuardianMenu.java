@@ -45,7 +45,9 @@ public final class GuardianMenu extends ChestMenu {
     private final ServerPlayer viewer;
     private final ChunkKey[] targets = new ChunkKey[54];
     private static final int PASTURES = 45;
-    private boolean pastureMode;
+    private boolean pastureMode, toolMode;
+    private static final int TOOLS = 51;
+    private final de.nimmerland.guardian.mc.ToolWatch.Action[] toolTargets = new de.nimmerland.guardian.mc.ToolWatch.Action[54];
     private int page;
     private final de.nimmerland.guardian.mc.PastureInfo[] pastureTargets = new de.nimmerland.guardian.mc.PastureInfo[54];
 
@@ -69,6 +71,7 @@ public final class GuardianMenu extends ChestMenu {
     // ---- rendering ----
     private void render() {
         if (pastureMode) { renderPastures(); return; }
+        if (toolMode) { renderTools(); return; }
         Guardian g = Guardian.get();
         Arrays.fill(targets, null);
         Arrays.fill(pastureTargets, null);
@@ -144,6 +147,14 @@ public final class GuardianMenu extends ChestMenu {
                 ns.isEmpty() ? List.of("No open notices.") : ns.stream().limit(5).map(de.nimmerland.guardian.mc.LagNotices::describe).toList()));
         box.setItem(REFRESH, item(Items.SUNFLOWER, "Refresh / rescan", ChatFormatting.WHITE, List.of("Starts a new scan now.")));
         box.setItem(CLOSE, item(Items.BARRIER, "Close", ChatFormatting.RED, List.of()));
+        if (g.tools().enabled()) {
+            var hs2 = g.tools().holders();
+            List<String> tl = new ArrayList<>();
+            tl.add(hs2.size() + " players with tracked tools");
+            g.tools().recent(4).forEach(a -> tl.add(a.player + ": " + a.text));
+            tl.add("Click for holders and the action log.");
+            box.setItem(TOOLS, item(toolIcon(null), "Tool tracker", ChatFormatting.LIGHT_PURPLE, tl));
+        }
         if (g.cobblemon() != null) box.setItem(PASTURES, item(pastureItem(), "Pasture browser", ChatFormatting.AQUA,
                 List.of("All loaded pastures: owner, contents,", "breeding or farming. Click one to teleport.")));
     }
@@ -187,6 +198,64 @@ public final class GuardianMenu extends ChestMenu {
         box.setItem(53, item(Items.BARRIER, "Close", ChatFormatting.RED, List.of()));
     }
 
+    private static Item toolIcon(String label) {
+        String path = label == null ? "structure_tool" : label.startsWith("Survival Tool Gun") ? "survival_structure_tool" : label.startsWith("Tool Gun") ? "structure_tool"
+                : label.startsWith("Creative Magnetic") ? "creative_magnetic_gun" : label.startsWith("Magnetic") ? "magnetic_gun"
+                : label.startsWith("Portable Structure") ? "portable_structure_container" : label.startsWith("Disposable") ? "disposable_vehicle_container" : "structure_tool";
+        Item it = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("create_aeronautics_toolgun", path));
+        return it == Items.AIR ? Items.BLAZE_ROD : it;
+    }
+
+    /** Rows 1-2: players holding tracked items. Rows 3-5: latest actions. Click = teleport to that spot. */
+    private void renderTools() {
+        Guardian g = Guardian.get();
+        Arrays.fill(targets, null);
+        Arrays.fill(pastureTargets, null);
+        Arrays.fill(toolTargets, null);
+        for (int i = 0; i < 54; i++) box.setItem(i, filler());
+        if (g == null) { toolMode = false; return; }
+        var tw = g.tools();
+        var holders = tw.holders();
+        for (int i = 0; i < 18 && i < holders.size(); i++) {
+            var e = holders.get(i);
+            var h = e.getValue();
+            boolean online = g.server().getPlayerList().getPlayer(UUID.fromString(e.getKey())) != null;
+            List<String> lore = new ArrayList<>();
+            lore.add((online ? "Online" : "Offline") + "  ·  UUID " + e.getKey());
+            if (h.items.isEmpty()) lore.add("Holds no tracked items now");
+            h.items.forEach((k, v) -> lore.add(" • " + v + "x " + k));
+            lore.add("First seen with tools: " + de.nimmerland.guardian.mc.ToolWatch.time(h.firstSeen));
+            lore.add("Last checked: " + de.nimmerland.guardian.mc.ToolWatch.ago(h.lastSeen));
+            if (h.lastAction != null) { lore.add("Last action " + de.nimmerland.guardian.mc.ToolWatch.ago(h.lastActionAt) + ":"); lore.add(" " + h.lastAction); }
+            var last = tw.recentOf(e.getKey(), 1);
+            if (!last.isEmpty()) { toolTargets[i] = last.get(0); lore.add("Click to teleport to the last action."); }
+            String first = h.items.isEmpty() ? null : h.items.keySet().iterator().next();
+            box.setItem(i, item(toolIcon(first), h.name + " – " + h.items.values().stream().mapToInt(Integer::intValue).sum() + " items", online ? ChatFormatting.GREEN : ChatFormatting.GRAY, lore));
+        }
+        if (holders.isEmpty()) box.setItem(4, item(Items.COMPASS, "Nobody holds a tracked tool yet", ChatFormatting.GRAY, List.of("Inventories are checked a few players per second.")));
+        var actions = tw.recent(27);
+        for (int i = 0; i < actions.size(); i++) {
+            var a = actions.get(i);
+            toolTargets[18 + i] = a;
+            boolean bad = a.text.contains("DELETED") || a.text.contains("LAUNCHED");
+            box.setItem(18 + i, item(toolIcon(a.tool), a.player + ": " + a.text, bad ? ChatFormatting.RED : ChatFormatting.WHITE,
+                    List.of(de.nimmerland.guardian.mc.ToolWatch.time(a.time) + " (" + de.nimmerland.guardian.mc.ToolWatch.ago(a.time) + ")",
+                            "With " + a.tool, "At " + de.nimmerland.guardian.mc.ToolWatch.where(a), "Click to teleport.")));
+        }
+        box.setItem(45, item(Items.ARROW, "Back", ChatFormatting.WHITE, List.of()));
+        box.setItem(49, item(Items.BOOK, "Tool tracker", ChatFormatting.LIGHT_PURPLE, List.of("Top: players with tracked items", "Below: newest actions first",
+                "Full log: logs/guardian-tools.log", "Chat: /guardian tools [player]")));
+        box.setItem(53, item(Items.BARRIER, "Close", ChatFormatting.RED, List.of()));
+    }
+
+    static void teleportTo(ServerPlayer p, de.nimmerland.guardian.mc.ToolWatch.Action a) {
+        ServerLevel level = p.server.getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, ResourceLocation.parse(a.dim)));
+        if (level == null) return;
+        p.closeContainer();
+        p.teleportTo(level, a.x + 0.5, a.y + 1, a.z + 0.5, p.getYRot(), p.getXRot());
+        Guardian.get().history(p.getGameProfile().getName() + " teleported to " + a.player + "'s tool action at " + de.nimmerland.guardian.mc.ToolWatch.where(a) + " via GUI");
+    }
+
     private static int rank(de.nimmerland.guardian.mc.PastureInfo p) {
         if (p.virtual()) return 3;
         return switch (p.use()) { case FARMING -> 0; case BREEDING -> 1; default -> 2; };
@@ -225,8 +294,17 @@ public final class GuardianMenu extends ChestMenu {
             sendAllDataToRemote();
             return;
         }
+        if (g != null && toolMode && player == viewer && type == ClickType.PICKUP && slot >= 0 && slot < 54 && viewer.hasPermissions(3)) {
+            if (slot < 45 && toolTargets[slot] != null) { teleportTo(viewer, toolTargets[slot]); return; }
+            if (slot == 45) toolMode = false;
+            if (slot == 53) { viewer.closeContainer(); return; }
+            render();
+            sendAllDataToRemote();
+            return;
+        }
         if (g != null && player == viewer && type == ClickType.PICKUP && slot >= 0 && slot < 54 && viewer.hasPermissions(3)) {
             switch (slot) {
+                case TOOLS -> { if (g.tools().enabled()) toolMode = true; }
                 case PASTURES -> { if (g.cobblemon() != null) { pastureMode = true; page = 0; } }
                 case DRYRUN -> g.setDryRun(!g.dryRun());
                 case PAUSE -> { if (g.paused()) g.resume(); else g.pause(); }

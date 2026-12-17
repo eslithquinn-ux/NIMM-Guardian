@@ -52,6 +52,7 @@ public final class NimmerlandGuardian {
                 Guardian.get().state().rememberName(p.getUUID(), p.getGameProfile().getName());
                 Guardian.get().messenger().deliverQueued(p);
                 Guardian.get().notices().onLogin(p);
+                Guardian.get().tools().install(p);
             }
         }));
         bus.addListener(EventPriority.LOWEST, (BlockEvent.EntityPlaceEvent e) -> safe("place", () -> {
@@ -63,6 +64,12 @@ public final class NimmerlandGuardian {
         }));
         bus.addListener(EventPriority.LOWEST, (BlockEvent.BreakEvent e) -> safe("break", () -> {
             if (Guardian.active() && !e.isCanceled() && e.getLevel() instanceof net.minecraft.world.level.Level lvl) Guardian.get().notices().onBreak(lvl, e.getPos());
+        }));
+        bus.addListener(EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem e) -> safe("tooluse", () -> {
+            if (Guardian.active() && !e.isCanceled() && e.getEntity() instanceof ServerPlayer p) Guardian.get().tools().onUse(p, e.getItemStack(), null, false);
+        }));
+        bus.addListener(EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) -> safe("tooluse", () -> {
+            if (Guardian.active() && !e.isCanceled() && e.getEntity() instanceof ServerPlayer p) Guardian.get().tools().onUse(p, e.getItemStack(), e.getPos(), true);
         }));
         bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> safe("logout", () -> {
             if (Guardian.active()) Guardian.get().state().seen(e.getEntity().getUUID(), System.currentTimeMillis());

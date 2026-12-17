@@ -62,12 +62,20 @@ Sent-out Pokémon more than 96 blocks from their owner (or with the owner offlin
 ### Mob farms
 Event-driven: counts hostile deaths per chunk. Above the threshold, the nearest player gets a private warning recommending Easy Mob Farms, and staff get a report after repeated warnings. Blocks are never touched.
 
+### Tool tracker (Create Aeronautics: Toolgun)
+Watches every item of the mods listed in `toolTracker.mods` (default `create_aeronautics_toolgun`: Tool Gun, Survival Tool Gun, Magnetic Gun, Creative Magnetic Gun, Portable Structure Container, Disposable Vehicle Container).
+- **Who has what:** inventories and ender chests of online players are checked, two players per second. For each player Guardian keeps the items and counts, first seen, last checked, and last action. Filled containers are marked "(filled)". A new holder is posted to Discord.
+- **What they do:** a read-only network tap records the toolgun's server actions with the player, tool, position and time. Recorded actions include saving and placing blueprints, deleting (including range delete), welding, disconnecting, moving, rotating, collision toggles, the vehicle list (teleport, rename, delete, recover, ghost), magnetic gun grab, launch and freeze, and the portable printer. Right-clicks with tracked items are recorded too (at most one every 10 s per item).
+- **Where it goes:** every action goes to `logs/guardian-tools.log` and the GUI. Actions in `discordActions` go to the Discord webhook, batched into one message every 30 s. Deletes and launches get a ⚠️.
+- **Never lags:** the tap only reads the packet id, never blocks or changes packets, and uses a bounded queue. Noisy aim and drag updates are ignored. The server drains at most 100 actions per second, and file writes are batched.
+
 ### Clickable dashboard (`/guardian`)
 A chest-style GUI that works on vanilla clients and refreshes every second:
 - **Health:** server health and TPS/MSPT/memory. Buttons for dry-run, pause/resume, stabilize and reload.
 - **Hotspots and item piles:** click one to teleport there.
 - **Overview:** top entity types and top pasture owners.
 - **Tools:** block-entity timing, lag notices, history, full report and rescan.
+- **Tool tracker:** the players who hold tracked tools (items, first seen, last action) and the newest 27 actions. Click any of them to teleport to the spot.
 - **Pasture browser:** every loaded pasture with owner, contents (species, ♂/♀, level, ★ shiny), and whether it's breeding, farming or virtual. Click one to teleport there.
 
 Chat output has clickable buttons, and every hotspot line has a `[TP]` button.
@@ -87,6 +95,8 @@ All commands need permission level 3 (op).
 | `/guardian report` | Full report per dimension, item piles, cleanup candidates |
 | `/guardian hotspots` | Busiest chunks and mob death hotspots, with [TP] |
 | `/guardian entities` | Top entity types |
+| `/guardian tools` | Players with tracked tools and the latest actions, with [TP] |
+| `/guardian tools <player>` | The last 15 tool actions of one player, with [TP] |
 | `/guardian pastures` | Pasture counts per owner (+ virtual), farming pastures with [TP] |
 | `/guardian player <name>` | Pastures, warnings and farm warnings for a player (works offline) |
 | `/guardian profile [6-60]` | Time all block entities for N seconds (default 10) and show the costliest |
@@ -132,17 +142,23 @@ File: `config/nimmerland_guardian-server.toml`. Reload with `/guardian reload`.
 | lagNotices | `autoProfileMinutes`, `chatReminderMinutes`, `fixHint` | `15`, `15`, text | Timing and reminders |
 | pokemonLeftOut | `enabled`, `distance`, `warnAfterMinutes` | `true`, `96`, `15` | Left-out detection |
 | pokemonLeftOut | `graceMinutes`, `recallEnabled`, `warningMessage` | `30`, `false`, text | Recall to ball |
+| toolTracker | `enabled`, `mods` | `true`, `["create_aeronautics_toolgun"]` | What to track |
+| toolTracker | `ignoredActions` | aim/drag/sync updates | Not recorded at all |
+| toolTracker | `discordLog`, `discordActions`, `discordBatchSeconds` | `true`, important actions, `30` | Discord log |
 
 ---
 
 ## Files
 - `config/nimmerland-guardian/state.json`: names, last-seen times, warnings, queued messages
 - `config/nimmerland-guardian/lag-notices.json`: block placers and open notices
+- `config/nimmerland-guardian/tools.json`: tool holders and the last 300 tool actions
 - `logs/guardian-history.log`: everything Guardian did
+- `logs/guardian-tools.log`: every recorded tool action, with raw details
 
 ## Performance
 - **Always on:** effectively free.
 - **Scans:** ≤ 1.5 ms per tick while running.
+- **Tool tracker:** a few microseconds per packet on the network thread; on the server thread, at most 2 inventory checks and 100 actions per second.
 - **Block-entity timing:** 8 s every 15 min, which can add about 1–3 ms/tick on large Create bases during those seconds. Raise `autoProfileMinutes` or turn off `lagNotices` if needed.
 
 ## Building

@@ -1,4 +1,10 @@
 # Changelog
+## 0.4.0-alpha
+- Tool tracker for Create Aeronautics: Toolgun (config section toolTracker). Records who holds which tool items (inventory + ender chest, first seen, last checked) and what they do with them: blueprints saved/placed, deletes, welds, moves, rotations, vehicle list actions, magnetic gun grabs/launches, portable printer, right-clicks.
+- Actions go to logs/guardian-tools.log, the GUI (new Tool tracker page, click to teleport) and, batched every 30 s, to the Discord webhook.
+- New commands: /guardian tools [player].
+- Built to never lag: read-only network tap with a bounded queue, noisy actions ignored, at most 2 inventory checks and 100 actions per second on the server thread.
+
 ## 0.3.0-alpha
 - Breeding-only pastures: regular pastures without a breeding pair (Ditto + mon, or male + female sharing an egg group, max 2 mons by default) count as farming. The owner gets a private warning naming the rule; staff are notified after 3 warnings. Config: pastures.breedingOnly, breedingMaxPokemon, ruleNumber, farmingWarningMessage.
 - Pasture placements (regular and virtual) are logged to history and the Discord webhook.
