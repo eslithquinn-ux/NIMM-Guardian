@@ -1,4 +1,4 @@
-# Nimmerland Guardian 0.2.3-alpha
+# Nimmerland Guardian 0.2.4-alpha
 
 Server-side performance and rule guardian for Nimmerland SMP.
 NeoForge 21.1.x / Minecraft 1.21.1. Cobblemon 1.8.4 is optional (pasture features turn on when it's present).

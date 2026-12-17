@@ -1,4 +1,7 @@
 # Changelog
+## 0.2.4-alpha
+- Player names everywhere: GUI, commands, history and reports show names instead of UUIDs; state.json gets a "names" map (uuid -> name) at the top. /guardian player also finds offline players by name.
+
 ## 0.2.3-alpha
 - Pasture grace period is now in minutes: pastures.graceMinutes, default 30 (was graceHours = 48).
 

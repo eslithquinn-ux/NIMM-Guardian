@@ -64,7 +64,7 @@ public final class CobblemonHookImpl implements CobblemonHook {
             for (PokemonPastureBlockEntity.Tethering t : List.copyOf(pasture.getTetheredPokemon())) {
                 if (t.getPlayerId() == null) continue;
                 round.computeIfAbsent(t.getPlayerId(), k -> new ArrayList<>()).add(new Tether(level, pos, t));
-                if (t.getPlayerName() != null) names.put(t.getPlayerId(), t.getPlayerName());
+                if (t.getPlayerName() != null) { names.put(t.getPlayerId(), t.getPlayerName()); Guardian.get().state().rememberName(t.getPlayerId(), t.getPlayerName()); }
             }
         }
     }
@@ -101,7 +101,7 @@ public final class CobblemonHookImpl implements CobblemonHook {
                         .replace("%limit%", String.valueOf(limit)).replace("%grace%", String.valueOf(GuardianConfig.PASTURE_GRACE_MIN.get()));
                 g.messenger().tell(owner, msg);
                 g.state().setPastureWarnedAt(owner, nowMs);
-                g.history("pasture warning -> " + names.getOrDefault(owner, owner.toString()) + " (" + list.size() + " pastured" + (inactive ? ", owner inactive" : "") + ")");
+                g.history("pasture warning -> " + g.nameOf(owner) + " (" + list.size() + " pastured" + (inactive ? ", owner inactive" : "") + ")");
                 continue;
             }
             int recalled = 0, skipped = 0;
@@ -109,11 +109,11 @@ public final class CobblemonHookImpl implements CobblemonHook {
                 PastureRules.Decision d = PastureRules.decide(facts(v, owner, warnedAt, nowMs, graceMs));
                 if (d.action() == PastureRules.Action.SKIP) { skipped++; g.debug("pasture skip " + v.t().getPokemonId() + ": " + d.reason()); continue; }
                 if (d.action() != PastureRules.Action.RECALL) continue;
-                if (!mayRecall) { g.history("[warn-only] would recall " + v.t().getPokemonId() + " of " + names.getOrDefault(owner, owner.toString())); continue; }
+                if (!mayRecall) { g.history("[warn-only] would recall " + v.t().getPokemonId() + " of " + g.nameOf(owner)); continue; }
                 if (recall(v)) recalled++; else skipped++;
             }
             if (recalled > 0 || skipped > 0)
-                g.history("pasture round " + names.getOrDefault(owner, owner.toString()) + ": recalled " + recalled + ", skipped " + skipped);
+                g.history("pasture round " + g.nameOf(owner) + ": recalled " + recalled + ", skipped " + skipped);
             if (recalled > 0) g.messenger().tell(owner, "Nimmerland Guardian returned " + recalled + " pastured Pokémon to your PC (same slots).");
         }
         // Owners with no pastured Pokémon left in loaded chunks keep their warning until seen again; clear stale ones.
@@ -209,7 +209,7 @@ public final class CobblemonHookImpl implements CobblemonHook {
         boolean mayRecall = GuardianConfig.LEFTOUT_RECALL_ENABLED.get() && !g.dryRun();
         for (Map.Entry<UUID, LeftOut> e : new ArrayList<>(leftOut.entrySet())) {
             LeftOut lo = e.getValue();
-            String ownerName = names.getOrDefault(lo.owner, lo.owner.toString());
+            String ownerName = g.nameOf(lo.owner);
             if (g.isExempt(lo.owner, ownerName)) continue;
             if (lo.warnedMs == 0) {
                 if (nowMs - lo.firstFarMs < warnAfter) continue;
@@ -258,8 +258,7 @@ public final class CobblemonHookImpl implements CobblemonHook {
         Pokemon p = pe.getPokemon();
         UUID owner = p.getOwnerUUID();
         if (owner == null) return null;
-        String name = names.get(owner);
-        if (name == null) { var sp = Guardian.get().server().getPlayerList().getPlayer(owner); name = sp != null ? sp.getGameProfile().getName() : owner.toString(); }
+        String name = Guardian.get().nameOf(owner);
         return p.getSpecies().getName() + " (" + name + (pe.getTethering() != null ? ", pastured" : ", out of ball") + ")";
     }
 }

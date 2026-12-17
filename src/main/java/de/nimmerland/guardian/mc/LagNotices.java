@@ -246,12 +246,7 @@ public final class LagNotices {
     private static String pretty(Notice n) { return n.dim + " " + n.coords(); }
     private static String ms(double micros) { return String.format(Locale.ROOT, "%.2f", micros / 1000.0); }
 
-    private String name(UUID id) {
-        ServerPlayer p = Guardian.get().server().getPlayerList().getPlayer(id);
-        if (p != null) return p.getGameProfile().getName();
-        var cache = Guardian.get().server().getProfileCache();
-        return cache == null ? id.toString() : cache.get(id).map(gp -> gp.getName()).orElse(id.toString());
-    }
+    private String name(UUID id) { return Guardian.get().nameOf(id); }
 
     public List<Notice> notices() { return List.copyOf(data.notices.values()); }
     public static ChunkKey chunkOf(Notice n) {

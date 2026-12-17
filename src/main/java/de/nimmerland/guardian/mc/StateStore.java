@@ -19,6 +19,8 @@ public final class StateStore {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static final class Data {
+        /** uuid -> last known player name, so the file is readable. */
+        Map<String, String> names = new java.util.TreeMap<>();
         Map<String, Long> lastSeen = new HashMap<>();
         Map<String, Long> firstObserved = new HashMap<>();
         Map<String, Long> pastureWarnedAt = new HashMap<>();
@@ -37,6 +39,7 @@ public final class StateStore {
         try (Reader r = Files.newBufferedReader(file)) {
             Data d = GSON.fromJson(r, Data.class);
             data = d == null ? new Data() : d;
+            if (data.names == null) data.names = new java.util.TreeMap<>(); else data.names = new java.util.TreeMap<>(data.names);
             if (data.lastSeen == null) data.lastSeen = new HashMap<>();
             if (data.firstObserved == null) data.firstObserved = new HashMap<>();
             if (data.pastureWarnedAt == null) data.pastureWarnedAt = new HashMap<>();
@@ -62,6 +65,18 @@ public final class StateStore {
     }
 
     public synchronized void seen(UUID id, long now) { data.lastSeen.put(id.toString(), now); dirty = true; }
+
+    public synchronized void rememberName(UUID id, String name) {
+        if (id == null || name == null || name.isBlank()) return;
+        if (!name.equals(data.names.put(id.toString(), name))) dirty = true;
+    }
+
+    public synchronized String knownName(UUID id) { return data.names.get(id.toString()); }
+
+    public synchronized UUID idByName(String name) {
+        for (Map.Entry<String, String> e : data.names.entrySet()) if (e.getValue().equalsIgnoreCase(name)) return UUID.fromString(e.getKey());
+        return null;
+    }
 
     /** Last time seen online. Unknown players count from when Guardian first observed them (conservative). */
     public synchronized long lastSeen(UUID id, long now) {

@@ -49,6 +49,7 @@ public final class NimmerlandGuardian {
         bus.addListener((PlayerEvent.PlayerLoggedInEvent e) -> safe("login", () -> {
             if (Guardian.active() && e.getEntity() instanceof ServerPlayer p) {
                 Guardian.get().state().seen(p.getUUID(), System.currentTimeMillis());
+                Guardian.get().state().rememberName(p.getUUID(), p.getGameProfile().getName());
                 Guardian.get().messenger().deliverQueued(p);
                 Guardian.get().notices().onLogin(p);
             }

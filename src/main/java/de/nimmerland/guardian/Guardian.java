@@ -206,6 +206,24 @@ public final class Guardian {
     public void rescanNow() { lastScanMs = 0; }
     public void stabilize() { forceStabilize = true; lastScanMs = 0; history("manual stabilize requested"); }
 
+    /** Best known player name: online, Guardian's state, server profile cache, else the UUID. Caches what it finds. */
+    public String nameOf(UUID id) {
+        if (id == null) return "unknown";
+        var p = server.getPlayerList().getPlayer(id);
+        if (p != null) { state.rememberName(id, p.getGameProfile().getName()); return p.getGameProfile().getName(); }
+        String n = state.knownName(id);
+        if (n != null) return n;
+        var cache = server.getProfileCache();
+        if (cache != null) {
+            var gp = cache.get(id);
+            if (gp.isPresent()) { state.rememberName(id, gp.get().getName()); return gp.get().getName(); }
+        }
+        return id.toString();
+    }
+
+    /** "Name (uuid)" for logs and reports. */
+    public String who(UUID id) { String n = nameOf(id); return n.equals(String.valueOf(id)) ? n : n + " (" + id + ")"; }
+
     public boolean isExempt(UUID id, String name) {
         for (String s : GuardianConfig.EXEMPT_PLAYERS.get())
             if (s.equalsIgnoreCase(id.toString()) || (name != null && s.equalsIgnoreCase(name))) return true;

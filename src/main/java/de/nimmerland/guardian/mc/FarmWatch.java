@@ -58,7 +58,7 @@ public final class FarmWatch {
             how = "nearest player";
         }
         String posText = pos.getX() + " " + pos.getY() + " " + pos.getZ();
-        String who = owner.map(u -> { ServerPlayer p = g.server().getPlayerList().getPlayer(u); return p != null ? p.getGameProfile().getName() : u.toString(); }).orElse("unknown");
+        String who = owner.map(g::nameOf).orElse("unknown");
         g.history("mob farm suspected at " + key.describe() + ": " + count + " hostile deaths/window, owner " + who + " (" + how + ")");
         if (owner.isPresent() && !g.isExempt(owner.get(), who)) {
             g.messenger().tell(owner.get(), GuardianConfig.FARM_WARNING.get().replace("%pos%", posText));

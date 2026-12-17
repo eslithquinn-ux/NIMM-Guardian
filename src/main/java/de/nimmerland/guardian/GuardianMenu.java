@@ -120,10 +120,10 @@ public final class GuardianMenu extends ChestMenu {
             List<Map.Entry<UUID, Integer>> top = g.cobblemon().pasturedCounts().entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(4).toList();
             int limit = GuardianConfig.PASTURE_MAX_PER_PLAYER.get();
             for (Map.Entry<UUID, Integer> e : top) {
-                String name = g.cobblemon().ownerNames().getOrDefault(e.getKey(), e.getKey().toString());
+                String name = g.nameOf(e.getKey());
                 long w = g.state().pastureWarnedAt(e.getKey());
                 box.setItem(t++, item(pasture, name + ": " + e.getValue() + " pastured", e.getValue() > limit ? ChatFormatting.RED : ChatFormatting.GREEN,
-                        List.of("Limit " + limit, w > 0 ? "Warned " + ((System.currentTimeMillis() - w) / 3_600_000) + "h ago" : "No warning")));
+                        List.of("UUID " + e.getKey(), "Limit " + limit, w > 0 ? "Warned " + ((System.currentTimeMillis() - w) / 3_600_000) + "h ago" : "No warning")));
             }
         }
         List<String> hist = g.recentHistory(6);

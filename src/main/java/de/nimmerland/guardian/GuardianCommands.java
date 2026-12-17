@@ -187,7 +187,7 @@ public final class GuardianCommands {
                 + (GuardianConfig.PASTURE_RECALL_ENABLED.get() ? "on" : "warn-only") + "):");
         c.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(10).forEach(e -> {
             long w = g.state().pastureWarnedAt(e.getKey());
-            l.add(" " + g.cobblemon().ownerNames().getOrDefault(e.getKey(), e.getKey().toString()) + ": " + e.getValue()
+            l.add(" " + g.nameOf(e.getKey()) + ": " + e.getValue()
                     + (g.cobblemon().virtualCounts().getOrDefault(e.getKey(), 0) > 0 ? " (+" + g.cobblemon().virtualCounts().get(e.getKey()) + " virtual)" : "")
                     + (w > 0 ? " (warned " + ((System.currentTimeMillis() - w) / 3_600_000) + "h ago)" : ""));
         });
@@ -200,10 +200,11 @@ public final class GuardianCommands {
         UUID id = null;
         var online = g.server().getPlayerList().getPlayerByName(name);
         if (online != null) id = online.getUUID();
-        else if (g.cobblemon() != null)
+        if (id == null) id = g.state().idByName(name);
+        if (id == null && g.cobblemon() != null)
             for (var e : g.cobblemon().ownerNames().entrySet()) if (e.getValue().equalsIgnoreCase(name)) id = e.getKey();
         if (id == null) return List.of("Unknown player (must be online or own a pasture in loaded chunks).");
-        l.add(name + " (" + id + ")" + (online != null ? " online" : "") + (g.isExempt(id, name) ? " [exempt]" : ""));
+        l.add(g.nameOf(id) + " (" + id + ")" + (online != null ? " online" : "") + (g.isExempt(id, name) ? " [exempt]" : ""));
         if (g.cobblemon() != null) {
             l.add(" pastured: " + g.cobblemon().pasturedCounts().getOrDefault(id, 0));
             long w = g.state().pastureWarnedAt(id);
