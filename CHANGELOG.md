@@ -1,4 +1,9 @@
 # Changelog
+## 0.3.0-alpha
+- Breeding-only pastures: regular pastures without a breeding pair (Ditto + mon, or male + female sharing an egg group, max 2 mons by default) count as farming. The owner gets a private warning naming the rule; staff are notified after 3 warnings. Config: pastures.breedingOnly, breedingMaxPokemon, ruleNumber, farmingWarningMessage.
+- Pasture placements (regular and virtual) are logged to history and the Discord webhook.
+- GUI pasture browser: every loaded pasture with owner, contents (species, gender, level, shiny), breeding/farming/virtual, click to teleport. /guardian pastures lists farming pastures with [TP].
+
 ## 0.2.4-alpha
 - Player names everywhere: GUI, commands, history and reports show names instead of UUIDs; state.json gets a "names" map (uuid -> name) at the top. /guardian player also finds offline players by name.
 

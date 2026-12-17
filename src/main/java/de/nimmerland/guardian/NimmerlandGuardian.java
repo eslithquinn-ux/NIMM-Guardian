@@ -56,7 +56,10 @@ public final class NimmerlandGuardian {
         }));
         bus.addListener(EventPriority.LOWEST, (BlockEvent.EntityPlaceEvent e) -> safe("place", () -> {
             if (!Guardian.active() || e.isCanceled() || !(e.getEntity() instanceof ServerPlayer p) || !(e.getLevel() instanceof net.minecraft.world.level.Level lvl)) return;
-            Guardian.get().notices().onPlace(lvl, e.getPos(), net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(e.getPlacedBlock().getBlock()).toString(), p.getUUID());
+            String blockId = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(e.getPlacedBlock().getBlock()).toString();
+            Guardian.get().notices().onPlace(lvl, e.getPos(), blockId, p.getUUID());
+            if (GuardianConfig.PASTURE_LOG_PLACEMENTS.get() && (blockId.equals("cobblemon:pasture") || blockId.equals("virtualloot:virtual_pasture")))
+                Guardian.get().onPasturePlaced(p, lvl, e.getPos(), blockId.startsWith("virtualloot"));
         }));
         bus.addListener(EventPriority.LOWEST, (BlockEvent.BreakEvent e) -> safe("break", () -> {
             if (Guardian.active() && !e.isCanceled() && e.getLevel() instanceof net.minecraft.world.level.Level lvl) Guardian.get().notices().onBreak(lvl, e.getPos());

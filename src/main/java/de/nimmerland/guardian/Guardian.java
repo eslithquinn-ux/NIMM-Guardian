@@ -204,6 +204,14 @@ public final class Guardian {
     public void resume() { paused = false; history("resumed"); }
     public boolean paused() { return paused; }
     public void rescanNow() { lastScanMs = 0; }
+
+    public void onPasturePlaced(net.minecraft.server.level.ServerPlayer p, net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, boolean virtual) {
+        state.rememberName(p.getUUID(), p.getGameProfile().getName());
+        String msg = p.getGameProfile().getName() + " placed a " + (virtual ? "Virtual Pasture" : "regular pasture") + " at "
+                + level.dimension().location() + " " + pos.getX() + " " + pos.getY() + " " + pos.getZ();
+        history(msg);
+        discord.post("🐾 " + msg);
+    }
     public void stabilize() { forceStabilize = true; lastScanMs = 0; history("manual stabilize requested"); }
 
     /** Best known player name: online, Guardian's state, server profile cache, else the UUID. Caches what it finds. */

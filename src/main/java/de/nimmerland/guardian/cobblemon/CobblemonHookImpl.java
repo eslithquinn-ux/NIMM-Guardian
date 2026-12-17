@@ -8,7 +8,9 @@ import com.cobblemon.mod.common.entity.pokemon.PokemonEntity;
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import de.nimmerland.guardian.Guardian;
 import de.nimmerland.guardian.GuardianConfig;
+import de.nimmerland.guardian.core.PastureClassifier;
 import de.nimmerland.guardian.core.PastureRules;
+import de.nimmerland.guardian.mc.PastureInfo;
 import de.nimmerland.guardian.mc.CobblemonHook;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -38,6 +40,9 @@ public final class CobblemonHookImpl implements CobblemonHook {
     private final Set<UUID> seenFar = new HashSet<>();
     private Map<UUID, Integer> virtualCounts = new HashMap<>();
     private Map<UUID, Integer> lastVirtual = Map.of();
+    private final List<PastureInfo> roundPastures = new ArrayList<>();
+    private List<PastureInfo> lastPastures = List.of();
+    private final de.nimmerland.guardian.core.Cooldowns farmCooldown = new de.nimmerland.guardian.core.Cooldowns();
     private Map<UUID, Integer> counts = Map.of();
     private final Map<UUID, String> names = new HashMap<>();
 
@@ -57,6 +62,7 @@ public final class CobblemonHookImpl implements CobblemonHook {
             BlockEntity be = level.getBlockEntity(pos);
             if (!(be instanceof PokemonPastureBlockEntity pasture)) continue;
             boolean virtual = "virtualloot:virtual_pasture".equals(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString());
+            if (roundPastures.size() < 2000) roundPastures.add(describePasture(level, pos, pasture, virtual));
             if (virtual) {
                 for (PokemonPastureBlockEntity.Tethering t : pasture.getTetheredPokemon()) if (t.getPlayerId() != null) virtualCounts.merge(t.getPlayerId(), 1, Integer::sum);
                 if (!GuardianConfig.PASTURE_COUNT_VIRTUAL.get()) continue;
@@ -120,6 +126,9 @@ public final class CobblemonHookImpl implements CobblemonHook {
         Set<UUID> gone = new HashSet<>(counts.keySet());
         gone.removeAll(newCounts.keySet());
         for (UUID u : gone) g.state().clearPastureWarning(u);
+        lastPastures = List.copyOf(roundPastures);
+        roundPastures.clear();
+        enforceBreedingOnly(nowMs);
         counts = newCounts;
         lastVirtual = virtualCounts;
         virtualCounts = new HashMap<>();
@@ -251,6 +260,44 @@ public final class CobblemonHookImpl implements CobblemonHook {
     }
 
     @Override public int leftOutCount() { return leftOut.size(); }
+    @Override public List<PastureInfo> pastures() { return lastPastures; }
+
+    private PastureInfo describePasture(ServerLevel level, BlockPos pos, PokemonPastureBlockEntity pasture, boolean virtual) {
+        List<PastureClassifier.Mon> mons = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        UUID owner = pasture.getOwnerId();
+        for (PokemonPastureBlockEntity.Tethering t : pasture.getTetheredPokemon()) {
+            if (owner == null) owner = t.getPlayerId();
+            Pokemon p = null;
+            try { p = t.getPokemon(); } catch (RuntimeException ignored) {}
+            if (p == null) { labels.add("? (unresolved)"); mons.add(new PastureClassifier.Mon("UNKNOWN", Set.of("UNDISCOVERED"))); continue; }
+            Set<String> groups = new HashSet<>();
+            for (var eg : p.getForm().getEggGroups()) groups.add(eg.name());
+            mons.add(new PastureClassifier.Mon(p.getGender().name(), groups));
+            String g = switch (p.getGender().name()) { case "MALE" -> " ♂"; case "FEMALE" -> " ♀"; default -> ""; };
+            labels.add((p.getShiny() ? "★ " : "") + p.getSpecies().getName() + g + " Lv" + p.getLevel());
+        }
+        PastureClassifier.Use use = PastureClassifier.classify(mons, GuardianConfig.PASTURE_BREEDING_MAX.get());
+        return new PastureInfo(level.dimension(), pos.immutable(), owner, owner == null ? "unknown" : Guardian.get().nameOf(owner), virtual, use, labels);
+    }
+
+    private void enforceBreedingOnly(long nowMs) {
+        Guardian g = Guardian.get();
+        if (!GuardianConfig.PASTURE_BREEDING_ONLY.get()) return;
+        long cd = GuardianConfig.PASTURE_FARM_COOLDOWN_H.get() * 3_600_000L;
+        for (PastureInfo p : lastPastures) {
+            if (p.virtual() || p.use() != PastureClassifier.Use.FARMING || p.owner() == null) continue;
+            if (g.isExempt(p.owner(), p.ownerName())) continue;
+            String key = p.level().location() + "|" + p.pos().asLong();
+            if (!farmCooldown.tryAcquire(key, nowMs, cd)) continue;
+            g.messenger().tell(p.owner(), GuardianConfig.PASTURE_FARM_WARNING.get().replace("%pos%", p.coords())
+                    .replace("%count%", String.valueOf(p.mons().size())).replace("%rule%", GuardianConfig.PASTURE_RULE.get()));
+            int n = g.state().incFarmWarnings("pasture-farming|" + p.owner());
+            g.history("pasture farming warning -> " + p.ownerName() + " at " + p.level().location() + " " + p.coords() + " (" + p.mons().size() + " mons, warning #" + n + ")");
+            if (n >= GuardianConfig.PASTURE_FARM_REPORT_AFTER.get())
+                g.messenger().staff(p.ownerName() + " keeps farming in a regular pasture at " + p.level().location() + " " + p.coords() + " (" + n + " warnings, rule " + GuardianConfig.PASTURE_RULE.get() + ")");
+        }
+    }
     @Override public Map<UUID, Integer> virtualCounts() { return lastVirtual; }
 
     @Override public String describeOwned(Entity e) {

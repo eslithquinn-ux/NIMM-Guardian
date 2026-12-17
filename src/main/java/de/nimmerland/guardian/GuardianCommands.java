@@ -192,6 +192,10 @@ public final class GuardianCommands {
                     + (w > 0 ? " (warned " + ((System.currentTimeMillis() - w) / 3_600_000) + "h ago)" : ""));
         });
         if (c.isEmpty()) l.add(" none");
+        var farming = g.cobblemon().pastures().stream().filter(p -> !p.virtual() && p.use() == de.nimmerland.guardian.core.PastureClassifier.Use.FARMING).toList();
+        l.add("Regular pastures used for farming: " + farming.size() + (GuardianConfig.PASTURE_BREEDING_ONLY.get() ? "" : " (breedingOnly off)"));
+        farming.stream().limit(10).forEach(p -> l.add(tpLine(new ChunkKey(p.level(), net.minecraft.world.level.ChunkPos.asLong(p.pos().getX() >> 4, p.pos().getZ() >> 4)),
+                " " + p.ownerName() + ": " + p.mons().size() + " mons at " + p.coords() + " (" + String.join(", ", p.mons().stream().limit(4).toList()) + (p.mons().size() > 4 ? ", …" : "") + ")")));
         return l;
     }
 

@@ -38,6 +38,9 @@ public final class GuardianConfig {
     public static final ModConfigSpec.IntValue PASTURE_GRACE_MIN;
     public static final ModConfigSpec.BooleanValue PASTURE_RECALL_ENABLED, PASTURE_COUNT_VIRTUAL;
     public static final ModConfigSpec.ConfigValue<String> PASTURE_WARNING;
+    public static final ModConfigSpec.BooleanValue PASTURE_BREEDING_ONLY, PASTURE_LOG_PLACEMENTS;
+    public static final ModConfigSpec.IntValue PASTURE_BREEDING_MAX, PASTURE_FARM_COOLDOWN_H, PASTURE_FARM_REPORT_AFTER;
+    public static final ModConfigSpec.ConfigValue<String> PASTURE_RULE, PASTURE_FARM_WARNING;
 
     public static final ModConfigSpec.BooleanValue FARM_ENABLED;
     public static final ModConfigSpec.IntValue FARM_DEATHS_PER_WINDOW;
@@ -105,6 +108,13 @@ public final class GuardianConfig {
         PASTURE_GRACE_MIN = b.comment("Minutes between the first warning and the automatic recall (only if recallEnabled).").defineInRange("graceMinutes", 30, 5, 43200);
         PASTURE_COUNT_VIRTUAL = b.comment("Count Virtual Pastures (virtualloot:virtual_pasture) toward the limit. They spawn no Pokémon entities and keep loot inside the block, so they are cheap; off by default.").define("countVirtualPastures", false);
         PASTURE_RECALL_ENABLED = b.comment("Actually recall after the grace period. Off in alpha: warn-only even with dryRun=false.").define("recallEnabled", false);
+        PASTURE_BREEDING_ONLY = b.comment("Regular pastures are for breeding only; farming must use Virtual Pastures. Owners of farming pastures get warned.").define("breedingOnly", true);
+        PASTURE_BREEDING_MAX = b.comment("Max Pokémon in a regular pasture that still counts as breeding (needs a breeding pair: Ditto + mon, or male + female sharing an egg group).").defineInRange("breedingMaxPokemon", 2, 2, 16);
+        PASTURE_RULE = b.comment("Rule number shown in the warning.").define("ruleNumber", "06");
+        PASTURE_FARM_WARNING = b.define("farmingWarningMessage", "Your pasture at %pos% looks like a farm (%count% Pokémon, no breeding pair). Rule %rule%: regular pastures are for breeding only - please use a Virtual Pasture for farming. Staff will be notified if this continues.");
+        PASTURE_FARM_COOLDOWN_H = b.comment("Hours between warnings for the same pasture.").defineInRange("farmingWarnCooldownHours", 6, 1, 720);
+        PASTURE_FARM_REPORT_AFTER = b.comment("Notify staff after this many farming warnings for the same player.").defineInRange("farmingReportAfterWarnings", 3, 1, 100);
+        PASTURE_LOG_PLACEMENTS = b.comment("Log every placed pasture (history, staff, Discord webhook).").define("logPlacements", true);
         PASTURE_WARNING = b.define("warningMessage", "Nimmerland rules: you have %count% Pokémon pastured (limit %limit%) or pastures left inactive. Please unpasture some; after %grace% minutes they are returned to your PC automatically.");
         b.pop();
 

@@ -44,6 +44,10 @@ public final class GuardianMenu extends ChestMenu {
     private final SimpleContainer box;
     private final ServerPlayer viewer;
     private final ChunkKey[] targets = new ChunkKey[54];
+    private static final int PASTURES = 45;
+    private boolean pastureMode;
+    private int page;
+    private final de.nimmerland.guardian.mc.PastureInfo[] pastureTargets = new de.nimmerland.guardian.mc.PastureInfo[54];
 
     private GuardianMenu(int id, Inventory inv, SimpleContainer box, ServerPlayer viewer) {
         super(MenuType.GENERIC_9x6, id, inv, box, 6);
@@ -64,8 +68,10 @@ public final class GuardianMenu extends ChestMenu {
 
     // ---- rendering ----
     private void render() {
+        if (pastureMode) { renderPastures(); return; }
         Guardian g = Guardian.get();
         Arrays.fill(targets, null);
+        Arrays.fill(pastureTargets, null);
         for (int i = 0; i < 54; i++) box.setItem(i, filler());
         if (g == null) { box.setItem(HEALTH, item(Items.BARRIER, "Guardian is not running", ChatFormatting.RED)); return; }
         TickMonitor m = g.monitor();
@@ -138,6 +144,52 @@ public final class GuardianMenu extends ChestMenu {
                 ns.isEmpty() ? List.of("No open notices.") : ns.stream().limit(5).map(de.nimmerland.guardian.mc.LagNotices::describe).toList()));
         box.setItem(REFRESH, item(Items.SUNFLOWER, "Refresh / rescan", ChatFormatting.WHITE, List.of("Starts a new scan now.")));
         box.setItem(CLOSE, item(Items.BARRIER, "Close", ChatFormatting.RED, List.of()));
+        if (g.cobblemon() != null) box.setItem(PASTURES, item(pastureItem(), "Pasture browser", ChatFormatting.AQUA,
+                List.of("All loaded pastures: owner, contents,", "breeding or farming. Click one to teleport.")));
+    }
+
+    private static Item pastureItem() {
+        Item pasture = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cobblemon", "pasture"));
+        return pasture == Items.AIR ? Items.HAY_BLOCK : pasture;
+    }
+
+    private void renderPastures() {
+        Guardian g = Guardian.get();
+        Arrays.fill(targets, null);
+        Arrays.fill(pastureTargets, null);
+        for (int i = 0; i < 54; i++) box.setItem(i, filler());
+        if (g == null || g.cobblemon() == null) { pastureMode = false; return; }
+        List<de.nimmerland.guardian.mc.PastureInfo> all = new ArrayList<>(g.cobblemon().pastures());
+        all.sort((a, b) -> Integer.compare(rank(a), rank(b)));
+        int pages = Math.max(1, (all.size() + 44) / 45);
+        page = Math.max(0, Math.min(page, pages - 1));
+        Item virtualItem = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("virtualloot", "virtual_pasture"));
+        if (virtualItem == Items.AIR) virtualItem = Items.MOSS_BLOCK;
+        for (int i = 0; i < 45 && page * 45 + i < all.size(); i++) {
+            var p = all.get(page * 45 + i);
+            pastureTargets[i] = p;
+            String kind = p.virtual() ? "Virtual" : switch (p.use()) { case BREEDING -> "Breeding"; case FARMING -> "FARMING"; default -> "Empty"; };
+            ChatFormatting c = p.virtual() ? ChatFormatting.AQUA : p.use() == de.nimmerland.guardian.core.PastureClassifier.Use.FARMING ? ChatFormatting.RED : ChatFormatting.GREEN;
+            List<String> lore = new ArrayList<>();
+            lore.add(p.level().location() + "  " + p.coords());
+            p.mons().stream().limit(12).forEach(m -> lore.add(" • " + m));
+            if (p.mons().size() > 12) lore.add(" … +" + (p.mons().size() - 12) + " more");
+            lore.add("Click to teleport.");
+            box.setItem(i, item(p.virtual() ? virtualItem : pastureItem(), p.ownerName() + " – " + p.mons().size() + " – " + kind, c, lore));
+        }
+        if (all.isEmpty()) box.setItem(22, item(Items.COMPASS, "No pastures in loaded chunks", ChatFormatting.GRAY, List.of("Next scan updates this list.")));
+        long farming = all.stream().filter(p -> !p.virtual() && p.use() == de.nimmerland.guardian.core.PastureClassifier.Use.FARMING).count();
+        box.setItem(45, item(Items.ARROW, "Back", ChatFormatting.WHITE, List.of()));
+        if (page > 0) box.setItem(48, item(Items.SPECTRAL_ARROW, "Previous page", ChatFormatting.WHITE, List.of()));
+        box.setItem(49, item(Items.BOOK, "Page " + (page + 1) + "/" + pages, ChatFormatting.WHITE,
+                List.of(all.size() + " pastures loaded", farming + " regular pastures used for farming")));
+        if (page < pages - 1) box.setItem(50, item(Items.SPECTRAL_ARROW, "Next page", ChatFormatting.WHITE, List.of()));
+        box.setItem(53, item(Items.BARRIER, "Close", ChatFormatting.RED, List.of()));
+    }
+
+    private static int rank(de.nimmerland.guardian.mc.PastureInfo p) {
+        if (p.virtual()) return 3;
+        return switch (p.use()) { case FARMING -> 0; case BREEDING -> 1; default -> 2; };
     }
 
     private static ChatFormatting color(HealthState s) {
@@ -160,8 +212,22 @@ public final class GuardianMenu extends ChestMenu {
     @Override
     public void clicked(int slot, int button, ClickType type, Player player) {
         Guardian g = Guardian.get();
+        if (g != null && pastureMode && player == viewer && type == ClickType.PICKUP && slot >= 0 && slot < 54 && viewer.hasPermissions(3)) {
+            if (slot < 45 && pastureTargets[slot] != null) { teleportTo(viewer, pastureTargets[slot]); return; }
+            switch (slot) {
+                case 45 -> { pastureMode = false; }
+                case 48 -> page--;
+                case 50 -> page++;
+                case 53 -> { viewer.closeContainer(); return; }
+                default -> {}
+            }
+            render();
+            sendAllDataToRemote();
+            return;
+        }
         if (g != null && player == viewer && type == ClickType.PICKUP && slot >= 0 && slot < 54 && viewer.hasPermissions(3)) {
             switch (slot) {
+                case PASTURES -> { if (g.cobblemon() != null) { pastureMode = true; page = 0; } }
                 case DRYRUN -> g.setDryRun(!g.dryRun());
                 case PAUSE -> { if (g.paused()) g.resume(); else g.pause(); }
                 case STABILIZE -> g.stabilize();
@@ -189,6 +255,14 @@ public final class GuardianMenu extends ChestMenu {
         if (y <= level.getMinBuildHeight()) y = 100; // void/unknown: hover
         p.teleportTo(level, x + 0.5, y + 1, z + 0.5, p.getYRot(), p.getXRot());
         Guardian.get().history(p.getGameProfile().getName() + " teleported to " + key.describe() + " via GUI");
+    }
+
+    static void teleportTo(ServerPlayer p, de.nimmerland.guardian.mc.PastureInfo info) {
+        ServerLevel level = p.server.getLevel(info.level());
+        if (level == null) return;
+        p.closeContainer();
+        p.teleportTo(level, info.pos().getX() + 0.5, info.pos().getY() + 1, info.pos().getZ() + 0.5, p.getYRot(), p.getXRot());
+        Guardian.get().history(p.getGameProfile().getName() + " teleported to " + info.ownerName() + "'s pasture at " + info.coords() + " via GUI");
     }
 
     @Override public ItemStack quickMoveStack(Player player, int index) { return ItemStack.EMPTY; }
