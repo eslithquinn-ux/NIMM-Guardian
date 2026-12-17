@@ -1,4 +1,7 @@
 # Changelog
+## 0.2.3-alpha
+- Pasture grace period is now in minutes: pastures.graceMinutes, default 30 (was graceHours = 48).
+
 ## 0.2.2-alpha
 - Virtual Pastures (VirtualLoot) no longer count toward the pasture limit (they spawn no entities and keep loot inside the block). Shown separately in /guardian pastures. Config: pastures.countVirtualPastures.
 

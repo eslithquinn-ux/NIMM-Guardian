@@ -74,7 +74,7 @@ public final class CobblemonHookImpl implements CobblemonHook {
         Map<UUID, Integer> newCounts = new HashMap<>();
         int limit = GuardianConfig.PASTURE_MAX_PER_PLAYER.get();
         long offlineMs = GuardianConfig.PASTURE_OWNER_OFFLINE_DAYS.get() * 86_400_000L;
-        long graceMs = GuardianConfig.PASTURE_GRACE_HOURS.get() * 3_600_000L;
+        long graceMs = GuardianConfig.PASTURE_GRACE_MIN.get() * 60_000L;
         boolean mayRecall = GuardianConfig.PASTURE_RECALL_ENABLED.get() && !g.dryRun();
 
         for (Map.Entry<UUID, List<Tether>> e : round.entrySet()) {
@@ -98,7 +98,7 @@ public final class CobblemonHookImpl implements CobblemonHook {
             long warnedAt = g.state().pastureWarnedAt(owner);
             if (warnedAt <= 0) {
                 String msg = GuardianConfig.PASTURE_WARNING.get().replace("%count%", String.valueOf(list.size()))
-                        .replace("%limit%", String.valueOf(limit)).replace("%grace%", String.valueOf(GuardianConfig.PASTURE_GRACE_HOURS.get()));
+                        .replace("%limit%", String.valueOf(limit)).replace("%grace%", String.valueOf(GuardianConfig.PASTURE_GRACE_MIN.get()));
                 g.messenger().tell(owner, msg);
                 g.state().setPastureWarnedAt(owner, nowMs);
                 g.history("pasture warning -> " + names.getOrDefault(owner, owner.toString()) + " (" + list.size() + " pastured" + (inactive ? ", owner inactive" : "") + ")");
