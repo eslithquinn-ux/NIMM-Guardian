@@ -9,15 +9,22 @@ import java.util.Set;
  * Everything else with Pokémon in it counts as farming.
  */
 public final class PastureClassifier {
-    public enum Use { EMPTY, BREEDING, FARMING }
+    public enum Use { EMPTY, BREEDING, FARMING, UNKNOWN }
     public record Mon(String gender, Set<String> eggGroups) {
         boolean ditto() { return eggGroups.contains("DITTO"); }
         boolean breedable() { return !eggGroups.isEmpty() && !eggGroups.contains("UNDISCOVERED"); }
     }
 
-    public static Use classify(List<Mon> mons, int maxBreeding) {
+    /** Gender value for a Pokémon whose data could not be loaded (e.g. owner offline). Any such mon -> UNKNOWN, never warned. */
+    public static final String UNRESOLVED = "UNRESOLVED";
+
+    public static Use classify(List<Mon> mons, int maxBreeding) { return classify(mons, maxBreeding, false); }
+
+    public static Use classify(List<Mon> mons, int maxBreeding, boolean dittoPairBreeds) {
         if (mons.isEmpty()) return Use.EMPTY;
+        if (mons.stream().anyMatch(m -> UNRESOLVED.equals(m.gender()))) return Use.UNKNOWN;
         if (mons.size() > maxBreeding) return Use.FARMING;
+        if (dittoPairBreeds && mons.stream().filter(Mon::ditto).count() >= 2) return Use.BREEDING;
         for (int i = 0; i < mons.size(); i++)
             for (int j = i + 1; j < mons.size(); j++)
                 if (pair(mons.get(i), mons.get(j))) return Use.BREEDING;

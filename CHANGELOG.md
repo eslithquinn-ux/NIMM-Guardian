@@ -1,4 +1,9 @@
 # Changelog
+## 0.4.1-alpha
+- Ditto + Ditto counts as a breeding pair (pastures.dittoPairCountsAsBreeding, default true) for servers where two Dittos make eggs.
+- Pastures whose Pokémon can't be loaded (owner offline) are no longer treated as farming; they show as "Not loaded" and are never warned.
+- Farming warnings: one warning per player per cooldown covering all their farming pastures (was one per pasture). Staff reports at most once per player per day.
+
 ## 0.4.0-alpha
 - Tool tracker for Create Aeronautics: Toolgun (config section toolTracker). Records who holds which tool items (inventory + ender chest, first seen, last checked) and what they do with them: blueprints saved/placed, deletes, welds, moves, rotations, vehicle list actions, magnetic gun grabs/launches, portable printer, right-clicks.
 - Actions go to logs/guardian-tools.log, the GUI (new Tool tracker page, click to teleport) and, batched every 30 s, to the Discord webhook.

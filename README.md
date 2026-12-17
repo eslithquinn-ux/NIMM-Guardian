@@ -133,7 +133,8 @@ File: `config/nimmerland_guardian-server.toml`. Reload with `/guardian reload`.
 | pastures | `graceMinutes`, `recallEnabled` | `30`, `false` | Recall after a warning |
 | pastures | `countVirtualPastures` | `false` | Count Virtual Pastures toward the limit |
 | pastures | `breedingOnly`, `breedingMaxPokemon`, `ruleNumber` | `true`, `2`, `"06"` | Breeding-only rule |
-| pastures | `farmingWarnCooldownHours`, `farmingReportAfterWarnings` | `6`, `3` | Farming warnings |
+| pastures | `dittoPairCountsAsBreeding` | `true` | Two Dittos count as a breeding pair |
+| pastures | `farmingWarnCooldownHours`, `farmingReportAfterWarnings` | `6`, `3` | One warning per player per cooldown; staff report max once a day |
 | pastures | `logPlacements` | `true` | Log placed pastures |
 | pastures | `warningMessage`, `farmingWarningMessage` | text | Messages (`%count% %limit% %grace% %pos% %rule%`) |
 | mobFarms | `enabled`, `deathsPerWindow`, `windowSeconds` | `true`, `120`, `300` | Farm detection |

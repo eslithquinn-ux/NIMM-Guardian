@@ -179,7 +179,7 @@ public final class GuardianMenu extends ChestMenu {
         for (int i = 0; i < 45 && page * 45 + i < all.size(); i++) {
             var p = all.get(page * 45 + i);
             pastureTargets[i] = p;
-            String kind = p.virtual() ? "Virtual" : switch (p.use()) { case BREEDING -> "Breeding"; case FARMING -> "FARMING"; default -> "Empty"; };
+            String kind = p.virtual() ? "Virtual" : switch (p.use()) { case BREEDING -> "Breeding"; case FARMING -> "FARMING"; case UNKNOWN -> "Not loaded"; default -> "Empty"; };
             ChatFormatting c = p.virtual() ? ChatFormatting.AQUA : p.use() == de.nimmerland.guardian.core.PastureClassifier.Use.FARMING ? ChatFormatting.RED : ChatFormatting.GREEN;
             List<String> lore = new ArrayList<>();
             lore.add(p.level().location() + "  " + p.coords());

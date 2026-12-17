@@ -21,4 +21,13 @@ class PastureClassifierTest {
         assertEquals(Use.FARMING, PastureClassifier.classify(List.of(m("MALE", "FIELD")), 2), "single mon");
         assertEquals(Use.FARMING, PastureClassifier.classify(List.of(m("MALE", "FIELD"), m("FEMALE", "FIELD"), m("MALE", "FIELD")), 2), "too many");
     }
+
+    @org.junit.jupiter.api.Test
+    void dittoPairAndUnresolved() {
+        var d = new PastureClassifier.Mon("GENDERLESS", java.util.Set.of("DITTO"));
+        org.junit.jupiter.api.Assertions.assertEquals(PastureClassifier.Use.FARMING, PastureClassifier.classify(java.util.List.of(d, d), 2, false));
+        org.junit.jupiter.api.Assertions.assertEquals(PastureClassifier.Use.BREEDING, PastureClassifier.classify(java.util.List.of(d, d), 2, true));
+        var u = new PastureClassifier.Mon(PastureClassifier.UNRESOLVED, java.util.Set.of());
+        org.junit.jupiter.api.Assertions.assertEquals(PastureClassifier.Use.UNKNOWN, PastureClassifier.classify(java.util.List.of(d, u), 2, false));
+    }
 }
