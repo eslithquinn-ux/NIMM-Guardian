@@ -49,6 +49,7 @@ public final class WorldScanner {
     private boolean cleanupRequested, cleanupThisScan;
     private int entityBudgetLeft;
     private long started;
+    private int errors;
 
     public WorldScanner(MinecraftServer server) { this.server = server; }
 
@@ -94,6 +95,7 @@ public final class WorldScanner {
         int n = 0;
         while (running()) {
             if ((++n & 31) == 0 && System.nanoTime() > deadline) return;
+            try {
             switch (phase) {
                 case ENTITIES -> stepEntity();
                 case TICKERS -> stepTicker();
@@ -101,6 +103,10 @@ public final class WorldScanner {
                 case PASTURES -> { stepPastures(); }
                 case DONE -> { levelIdx++; beginLevel(); }
                 default -> { return; }
+            }
+            } catch (RuntimeException ex) {
+                // One bad entity/block entity must never stop the scan, let alone the server.
+                if (errors++ < 5) Guardian.LOG.warn("[Guardian] Skipped an object during scan ({}): {}", phase, ex.toString());
             }
         }
     }
@@ -121,7 +127,7 @@ public final class WorldScanner {
         }
         Entity e = entities.get(idx++);
         entityBudgetLeft--;
-        if (e.isRemoved()) return;
+        if (e == null || e.isRemoved()) return;
         building.levels.get(levelName()).entities++;
         building.entityTypes.merge(typeId(e.getType()), 1, Integer::sum);
         Snapshot.ChunkStat cs = chunk(e.chunkPosition().toLong());
@@ -141,8 +147,11 @@ public final class WorldScanner {
             return;
         }
         TickingBlockEntity t = tickers.get(idx++);
-        BlockPos pos = t.getPos();
-        String type = t.getType();
+        BlockPos pos;
+        String type;
+        try { pos = t == null ? null : t.getPos(); type = t == null ? null : t.getType(); }
+        catch (RuntimeException ex) { return; } // some mods' tickers misbehave; skip them
+        if (pos == null) return;
         Snapshot.LevelStats ls = building.levels.get(levelName());
         ls.tickers++;
         Snapshot.ChunkStat cs = chunk(net.minecraft.world.level.ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
@@ -187,7 +196,7 @@ public final class WorldScanner {
     private void stepCleanup() {
         if ((hotspots.isEmpty() && piles.isEmpty()) || idx >= entities.size()) { idx = 0; finishPiles(); phase = Phase.PASTURES; return; }
         Entity e = entities.get(idx++);
-        if (e.isRemoved() || e instanceof Player) return;
+        if (e == null || e.isRemoved() || e instanceof Player) return;
         long cp = e.chunkPosition().toLong();
         if (piles.containsKey(cp)) {
             if (e instanceof ItemEntity) { pileItem(e, cp); return; }

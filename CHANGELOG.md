@@ -1,4 +1,8 @@
 # Changelog
+## 0.2.1-alpha
+- Fix: server crash on first scan when another mod's block-entity ticker reports no position (NullPointerException in WorldScanner).
+- Hardening: every Guardian tick and event handler is now wrapped; errors are logged and never crash the server. After 20 errors Guardian pauses itself (/guardian resume).
+
 ## 0.2.0-alpha
 - Clickable chest dashboard (/guardian) and clickable chat buttons with [TP].
 - Block-entity timing (/guardian profile, plus 8 s automatically every 15 min) via NeoForge's TimeTracker.

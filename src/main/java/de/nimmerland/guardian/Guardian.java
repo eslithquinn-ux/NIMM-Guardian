@@ -120,7 +120,20 @@ public final class Guardian {
     // --- tick ---
     public void tickPre() { monitor.pre(); }
 
+    private int tickErrors;
+
+    /** Guardian must never crash the server: any error is logged, and after 20 errors Guardian pauses itself. */
     public void tickPost() {
+        try { tickPostUnsafe(); }
+        catch (Throwable t) {
+            if (t instanceof VirtualMachineError) throw (VirtualMachineError) t;
+            tickErrors++;
+            LOG.error("[Guardian] Error in tick ({} so far): ", tickErrors, t);
+            if (tickErrors >= 20 && !paused) { paused = true; history("ERROR: Guardian paused itself after 20 errors. Check the log and run /guardian resume."); }
+        }
+    }
+
+    private void tickPostUnsafe() {
         monitor.post();
         if (paused) return;
         profiler.tick();
