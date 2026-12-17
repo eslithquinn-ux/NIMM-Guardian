@@ -1,0 +1,25 @@
+plugins { id 'java-library'; id 'net.neoforged.moddev' version '2.0.150' }
+group = 'de.nimmerland'
+version = project.mod_version
+base { archivesName = 'nimmerland-guardian' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+repositories {
+    maven { url 'https://maven.impactdev.net/repository/development/' }
+    mavenCentral()
+}
+neoForge {
+    version = '21.1.265'
+    accessTransformers = files('src/main/resources/META-INF/accesstransformer.cfg')
+    mods { nimmerland_guardian { sourceSet sourceSets.main } }
+}
+dependencies {
+    compileOnly 'com.cobblemon:neoforge:1.8.4+1.21.1'
+    compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.1.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+test { useJUnitPlatform() }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
+jar {
+    manifest { attributes('Implementation-Version': project.version, 'Implementation-Title': 'Nimmerland Guardian') }
+}

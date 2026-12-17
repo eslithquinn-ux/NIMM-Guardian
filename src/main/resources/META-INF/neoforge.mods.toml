@@ -1,0 +1,35 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="nimmerland_guardian"
+version="${file.jarVersion}"
+displayName="Nimmerland Guardian"
+description='''Server-side performance and rule guardian for Nimmerland SMP. Alpha: dry-run by default.'''
+authors="Es"
+displayTest="IGNORE_ALL_VERSION"
+
+[[accessTransformers]]
+file="META-INF/accesstransformer.cfg"
+
+[[dependencies.nimmerland_guardian]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.0,)"
+ordering="NONE"
+side="SERVER"
+
+[[dependencies.nimmerland_guardian]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="SERVER"
+
+[[dependencies.nimmerland_guardian]]
+modId="cobblemon"
+type="optional"
+versionRange="[1.8.4,)"
+ordering="AFTER"
+side="SERVER"

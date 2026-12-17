@@ -1,0 +1,8 @@
+# Changelog
+## 0.2.0-alpha
+- Clickable chest dashboard (/guardian) and clickable chat buttons with [TP].
+- Block-entity timing (/guardian profile, plus 8 s automatically every 15 min) via NeoForge's TimeTracker.
+- Lag notices: the placer of an expensive Create funnel/chute/hopper gets a persistent boss bar and click-to-copy coordinates until it's fixed.
+- Warnings for sent-out Pokémon left far from their owner; recall to party after grace (warn-only in alpha).
+## 0.1.0-alpha
+- First alpha: monitoring, budgeted scans, health states, reversible intervention ladder, entity cleanup with protection rules, item-pile trimming, pasture warnings with verified warn-only recall, mob farm detection, Discord webhook, /guardian commands. Dry-run on by default.
