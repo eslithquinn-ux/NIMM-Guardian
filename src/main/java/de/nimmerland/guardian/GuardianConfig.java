@@ -36,7 +36,7 @@ public final class GuardianConfig {
     public static final ModConfigSpec.IntValue PASTURE_MAX_PER_PLAYER;
     public static final ModConfigSpec.IntValue PASTURE_OWNER_OFFLINE_DAYS;
     public static final ModConfigSpec.IntValue PASTURE_GRACE_HOURS;
-    public static final ModConfigSpec.BooleanValue PASTURE_RECALL_ENABLED;
+    public static final ModConfigSpec.BooleanValue PASTURE_RECALL_ENABLED, PASTURE_COUNT_VIRTUAL;
     public static final ModConfigSpec.ConfigValue<String> PASTURE_WARNING;
 
     public static final ModConfigSpec.BooleanValue FARM_ENABLED;
@@ -103,6 +103,7 @@ public final class GuardianConfig {
         PASTURE_MAX_PER_PLAYER = b.comment("Max pastured Pokémon per player across loaded pastures.").defineInRange("maxPasturedPerPlayer", 16, 1, 1000);
         PASTURE_OWNER_OFFLINE_DAYS = b.comment("Pastured Pokémon of owners offline this long count as inactive.").defineInRange("ownerOfflineDays", 7, 1, 365);
         PASTURE_GRACE_HOURS = b.defineInRange("graceHours", 48, 1, 720);
+        PASTURE_COUNT_VIRTUAL = b.comment("Count Virtual Pastures (virtualloot:virtual_pasture) toward the limit. They spawn no Pokémon entities and keep loot inside the block, so they are cheap; off by default.").define("countVirtualPastures", false);
         PASTURE_RECALL_ENABLED = b.comment("Actually recall after the grace period. Off in alpha: warn-only even with dryRun=false.").define("recallEnabled", false);
         PASTURE_WARNING = b.define("warningMessage", "Nimmerland rules: you have %count% Pokémon pastured (limit %limit%) or pastures left inactive. Please unpasture some; after %grace%h they are returned to your PC automatically.");
         b.pop();

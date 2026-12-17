@@ -1,4 +1,4 @@
-# Nimmerland Guardian 0.2.1-alpha
+# Nimmerland Guardian 0.2.2-alpha
 
 Server-side performance and rule guardian for Nimmerland SMP.
 NeoForge 21.1.x / Minecraft 1.21.1. Cobblemon 1.8.4 is optional (pasture features turn on when it's present).
@@ -23,6 +23,7 @@ One jar, no extra dependencies, no client install, no database.
 | Pastures | Counts pastured Pokémon per owner. An owner is in violation if they're over `maxPasturedPerPlayer` or have been offline longer than `ownerOfflineDays`. They get a private warning (queued until next login if they're offline). After `graceHours` the Pokémon is recalled, **but only if `recallEnabled = true`** (off in alpha: warn-only). |
 | Lag notices (0.2) | Guardian records who places Create funnels and chutes, and hoppers (`trackedBlocks`). Every 15 min it times all block entities for 8 s using NeoForge's built-in tracker (the same one `/neoforge tracking` uses), and staff can run `/guardian profile`. If one tracked block costs ≥ `thresholdMicros` (1 ms/tick, which is 2% of the tick budget), its placer gets a **red boss bar that stays on screen** plus a chat message with click-to-copy coordinates and a fix hint, repeated every 15 min while they're online. The notice clears by itself when the block is removed or measures cheap again. If the placer is unknown (built before Guardian), staff get the report instead. It only sends messages and never changes the world, so it also works in dry-run. |
 | Pokémon left out (0.2) | Sent-out (not pastured) Pokémon that stay > `distance` blocks from their owner (or the owner is offline or in another dimension) for `warnAfterMinutes`: the owner gets a private warning. After `graceMinutes` the Pokémon is recalled to its party with Cobblemon's own recall. It never left its party slot, and the slot is verified before and after. Warn-only in alpha (`recallEnabled = false`). |
+| Virtual Pastures | VirtualLoot's Virtual Pasture uses Cobblemon's pasture block entity but spawns no Pokémon and stores loot inside the block. Guardian does not count them toward the limit (`countVirtualPastures = false`) and lists them separately. |
 | Mob farms | Event-driven: counts hostile deaths per chunk per window. When a chunk passes the threshold, the owner gets a private warning recommending Easy Mob Farms, and staff (ops and Discord) get a report after repeated warnings. Guardian never touches blocks. |
 
 ### Pasture recall safety

@@ -36,6 +36,8 @@ public final class CobblemonHookImpl implements CobblemonHook {
     private static final class LeftOut { UUID owner; long firstFarMs, warnedMs; ServerLevel level; String species; String pos; }
     private final Map<UUID, LeftOut> leftOut = new HashMap<>();
     private final Set<UUID> seenFar = new HashSet<>();
+    private Map<UUID, Integer> virtualCounts = new HashMap<>();
+    private Map<UUID, Integer> lastVirtual = Map.of();
     private Map<UUID, Integer> counts = Map.of();
     private final Map<UUID, String> names = new HashMap<>();
 
@@ -54,6 +56,11 @@ public final class CobblemonHookImpl implements CobblemonHook {
         for (BlockPos pos : pastures) {
             BlockEntity be = level.getBlockEntity(pos);
             if (!(be instanceof PokemonPastureBlockEntity pasture)) continue;
+            boolean virtual = "virtualloot:virtual_pasture".equals(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString());
+            if (virtual) {
+                for (PokemonPastureBlockEntity.Tethering t : pasture.getTetheredPokemon()) if (t.getPlayerId() != null) virtualCounts.merge(t.getPlayerId(), 1, Integer::sum);
+                if (!GuardianConfig.PASTURE_COUNT_VIRTUAL.get()) continue;
+            }
             for (PokemonPastureBlockEntity.Tethering t : List.copyOf(pasture.getTetheredPokemon())) {
                 if (t.getPlayerId() == null) continue;
                 round.computeIfAbsent(t.getPlayerId(), k -> new ArrayList<>()).add(new Tether(level, pos, t));
@@ -114,6 +121,8 @@ public final class CobblemonHookImpl implements CobblemonHook {
         gone.removeAll(newCounts.keySet());
         for (UUID u : gone) g.state().clearPastureWarning(u);
         counts = newCounts;
+        lastVirtual = virtualCounts;
+        virtualCounts = new HashMap<>();
         round.clear();
     }
 
@@ -242,6 +251,7 @@ public final class CobblemonHookImpl implements CobblemonHook {
     }
 
     @Override public int leftOutCount() { return leftOut.size(); }
+    @Override public Map<UUID, Integer> virtualCounts() { return lastVirtual; }
 
     @Override public String describeOwned(Entity e) {
         if (!(e instanceof PokemonEntity pe)) return null;

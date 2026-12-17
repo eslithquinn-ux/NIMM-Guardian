@@ -25,4 +25,6 @@ public interface CobblemonHook {
     /** After a full scan: warn / recall sent-out Pokémon left far from their owner. */
     void finishLeftOutRound(long nowMs);
     int leftOutCount();
+    /** Pokémon in Virtual Pastures (VirtualLoot) per owner, from the last scan. */
+    Map<UUID, Integer> virtualCounts();
 }

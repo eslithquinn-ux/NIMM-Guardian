@@ -1,4 +1,7 @@
 # Changelog
+## 0.2.2-alpha
+- Virtual Pastures (VirtualLoot) no longer count toward the pasture limit (they spawn no entities and keep loot inside the block). Shown separately in /guardian pastures. Config: pastures.countVirtualPastures.
+
 ## 0.2.1-alpha
 - Fix: server crash on first scan when another mod's block-entity ticker reports no position (NullPointerException in WorldScanner).
 - Hardening: every Guardian tick and event handler is now wrapped; errors are logged and never crash the server. After 20 errors Guardian pauses itself (/guardian resume).

@@ -188,6 +188,7 @@ public final class GuardianCommands {
         c.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(10).forEach(e -> {
             long w = g.state().pastureWarnedAt(e.getKey());
             l.add(" " + g.cobblemon().ownerNames().getOrDefault(e.getKey(), e.getKey().toString()) + ": " + e.getValue()
+                    + (g.cobblemon().virtualCounts().getOrDefault(e.getKey(), 0) > 0 ? " (+" + g.cobblemon().virtualCounts().get(e.getKey()) + " virtual)" : "")
                     + (w > 0 ? " (warned " + ((System.currentTimeMillis() - w) / 3_600_000) + "h ago)" : ""));
         });
         if (c.isEmpty()) l.add(" none");
