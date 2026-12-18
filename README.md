@@ -1,16 +1,21 @@
+<div align="center">
+
 # Nimm Guardian
 
-Server-side performance and rule guardian for the **Nimmerland SMP** (NeoForge 1.21.1, Cobblemon 1.8.4).
+Monitor server performance, investigate lag and preview rule enforcement on Nimmerland SMP.
 
-- One small jar, **server only**. Players don't install anything.
-- No database (two small JSON files), no mixins, no client GUI mod.
-- Everything is budgeted: scans spread over ticks, block-entity timing only in short bursts.
-- **Never** breaks builds, deletes owned Pokémon, forces GC or restarts the server.
-- An error inside Guardian is logged and never crashes the server. After 20 errors it pauses itself.
+`Minecraft 1.21.1` · `NeoForge 21.1.x` · `Server only`
 
-**Requirements:** Minecraft 1.21.1, NeoForge 21.1.x. Cobblemon 1.8.4+ is optional (pasture and Pokémon features turn on when it's present).
+[**Install**](#install) · [**Features**](#features) · [**Commands**](#commands) · [**Configuration**](#configuration) · [**Performance**](#performance)
 
----
+</div>
+
+> [!TIP]
+> **Dry run is on by default.** Review Guardian’s reports before enabling enforcement. Install Cobblemon 1.8.4+ to enable the optional pasture and Pokémon features.
+
+Guardian spreads scans across ticks and measures block entities in short bursts. It uses two JSON files for storage and requires no database, mixins or client installation.
+
+Guardian leaves builds and owned Pokémon intact. It does not force garbage collection or restart the server. It logs internal errors and pauses after 20 errors.
 
 ## Install
 1. Put `nimmerland-guardian-<version>.jar` in the server's `mods/` folder.
